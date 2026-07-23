@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>EXCOBA QUEST — Lenguaje Pixel Adventure</title>
+<style>
+:root{
+  --sky-top:#1a1a2e; --sky-mid:#3a3a6e; --sky-bot:#5b3a8e;
+  --pink:#ff6b9d; --purple:#8b5cf6; --blue:#4fc3f7; --green:#4ade80;
+  --gold:#ffd93d; --red:#ff5252; --dark:#0f0f1e; --panel:#1e1e3a;
+  --panel-light:#2a2a4a; --text:#f0f0f5; --stone:#6b6b8a; --leaf:#2d5a3d;
+  --font-pixel: 'Courier New', monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+html,body{height:100%;overflow:hidden;}
+body{
+  font-family:var(--font-pixel);
+  background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 55%,var(--sky-bot) 100%);
+  color:var(--text);image-rendering:pixelated;position:relative;width:100vw;height:100vh;
+}
+#app{position:relative;width:100%;height:100%;overflow:hidden;}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;}
+.screen.active{display:flex;}
+
+/* ---------- Parallax background layers ---------- */
+.bg-layer{position:absolute;left:0;right:0;pointer-events:none;}
+.stars{top:0;height:40%;overflow:hidden;}
+.star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:twinkle 3s infinite ease-in-out;}
+@keyframes twinkle{0%,100%{opacity:.2}50%{opacity:1}}
+.clouds{top:5%;width:100%;height:30%;}
+.cloud{position:absolute;background:#fff;opacity:.85;border-radius:6px;box-shadow:
+  20px 0 0 0 #fff, -20px 0 0 0 #fff, 10px -10px 0 0 #fff, -10px -10px 0 0 #fff;
+  animation:drift linear infinite;}
+@keyframes drift{from{transform:translateX(-120px)}to{transform:translateX(110vw)}}
+.mountains{bottom:14%;height:30%;}
+.mtn{position:absolute;bottom:0;width:0;height:0;border-left:80px solid transparent;border-right:80px solid transparent;border-bottom:120px solid var(--purple);opacity:.55;}
+.mtn.b{border-bottom-color:#4a2f7a;opacity:.7;}
+.forest{position:absolute;bottom:0;left:0;right:0;height:14%;background:var(--leaf);}
+.tree{position:absolute;bottom:0;width:20px;height:40px;}
+.tree::before{content:'';position:absolute;bottom:0;left:8px;width:4px;height:16px;background:#5a3a2a;}
+.tree::after{content:'';position:absolute;bottom:12px;left:0;width:20px;height:28px;background:#1f4a2f;clip-path:polygon(50% 0,0 100%,100% 100%);}
+.ground-blocks{position:absolute;bottom:0;left:0;right:0;height:6%;display:flex;}
+.gblock{flex:1;background:repeating-linear-gradient(90deg,#7a5230,#7a5230 18px,#6a4526 18px,#6a4526 20px);border-top:3px solid #4ade80;}
+
+/* ---------- Pixel button ---------- */
+.pbtn{
+  font-family:var(--font-pixel);font-weight:bold;font-size:15px;color:#fff;
+  background:var(--purple);border:none;padding:14px 26px;cursor:pointer;
+  box-shadow:0 6px 0 #5a2f9e, 0 6px 12px rgba(0,0,0,.4);
+  border-radius:4px;letter-spacing:1px;text-transform:uppercase;
+  transition:transform .08s;position:relative;
+}
+.pbtn:active{transform:translateY(6px);box-shadow:0 0 0 #5a2f9e;}
+.pbtn.gold{background:var(--gold);color:#3a2a00;box-shadow:0 6px 0 #b8930a;}
+.pbtn.gold:active{box-shadow:0 0 0 #b8930a;}
+.pbtn.green{background:var(--green);color:#0a3a1a;box-shadow:0 6px 0 #1f8a4a;}
+.pbtn.green:active{box-shadow:0 0 0 #1f8a4a;}
+.pbtn.red{background:var(--red);box-shadow:0 6px 0 #a52020;}
+.pbtn.red:active{box-shadow:0 0 0 #a52020;}
+.pbtn:disabled{opacity:.4;cursor:not-allowed;}
+.pbtn.small{padding:8px 14px;font-size:12px;}
+
+.pixel-border{border:4px solid var(--dark);box-shadow:0 0 0 2px var(--gold), 6px 6px 0 rgba(0,0,0,.5);}
+
+/* ---------- Start Screen ---------- */
+#screen-start{align-items:center;justify-content:center;text-align:center;padding:20px;}
+.title-card{position:relative;z-index:2;animation:floaty 3s ease-in-out infinite;}
+.game-title{font-size:clamp(28px,6vw,54px);color:var(--gold);text-shadow:4px 4px 0 var(--dark),0 0 20px var(--pink);letter-spacing:2px;margin-bottom:6px;}
+.game-subtitle{font-size:clamp(12px,2.4vw,18px);color:var(--blue);margin-bottom:26px;letter-spacing:1px;}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.start-panel{background:var(--panel);padding:26px;border-radius:6px;max-width:420px;width:92%;}
+.start-panel label{display:block;font-size:12px;color:var(--blue);margin-bottom:6px;text-align:left;}
+.start-panel input[type=text]{
+  width:100%;padding:10px;font-family:var(--font-pixel);font-size:14px;
+  background:var(--dark);border:2px solid var(--purple);color:#fff;border-radius:4px;margin-bottom:16px;
+}
+.avatar-row{display:flex;gap:10px;justify-content:center;margin-bottom:18px;flex-wrap:wrap;}
+.avatar-choice{width:52px;height:52px;border-radius:6px;background:var(--panel-light);border:3px solid transparent;cursor:pointer;font-size:26px;display:flex;align-items:center;justify-content:center;}
+.avatar-choice.selected{border-color:var(--gold);box-shadow:0 0 12px var(--gold);}
+.mode-row{display:flex;gap:10px;justify-content:center;margin-bottom:18px;flex-wrap:wrap;}
+.mode-choice{flex:1;min-width:120px;background:var(--panel-light);padding:10px;border-radius:4px;border:2px solid transparent;cursor:pointer;font-size:11px;}
+.mode-choice.selected{border-color:var(--green);}
+.mode-choice b{display:block;font-size:13px;color:var(--gold);margin-bottom:4px;}
+
+/* ---------- HUD ---------- */
+#screen-game{padding:0;}
+#hud{display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(15,15,30,.85);border-bottom:3px solid var(--gold);flex-wrap:wrap;z-index:5;position:relative;}
+.hud-item{display:flex;align-items:center;gap:5px;font-size:11px;background:var(--panel-light);padding:4px 8px;border-radius:4px;white-space:nowrap;}
+.hud-item .val{color:var(--gold);font-weight:bold;}
+#xpbar-wrap{flex:1;min-width:110px;height:14px;background:var(--dark);border:2px solid var(--purple);border-radius:8px;overflow:hidden;position:relative;}
+#xpbar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));width:0%;transition:width .4s;}
+#timer-wrap{font-size:13px;padding:4px 10px;background:var(--dark);border-radius:4px;border:2px solid var(--red);}
+#timer-wrap.low{animation:pulse-red .6s infinite;}
+@keyframes pulse-red{0%,100%{background:var(--dark)}50%{background:var(--red)}}
+.hearts{display:flex;gap:2px;}
+.heart{font-size:14px;}
+
+/* ---------- Question area ---------- */
+#quiz-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:14px;overflow-y:auto;position:relative;z-index:2;}
+#progress-track{width:100%;max-width:680px;height:8px;background:var(--dark);border-radius:4px;overflow:hidden;margin-bottom:10px;border:1px solid var(--purple);}
+#progress-fill{height:100%;background:var(--green);width:0%;transition:width .3s;}
+.qmeta{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:center;}
+.tag{font-size:9px;padding:3px 8px;border-radius:10px;background:var(--panel-light);color:var(--blue);text-transform:uppercase;}
+.tag.diff-facil{color:var(--green)}
+.tag.diff-medio{color:var(--gold)}
+.tag.diff-dificil{color:var(--red)}
+#question-card{background:var(--panel);border-radius:8px;padding:20px;max-width:680px;width:100%;box-shadow:0 8px 0 rgba(0,0,0,.3);animation:cardIn .35s ease;}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+#question-text{font-size:15px;line-height:1.6;margin-bottom:16px;color:#fff;}
+#question-text .blank{display:inline-block;min-width:70px;border-bottom:2px dashed var(--gold);text-align:center;color:var(--gold);}
+.reading-text{background:var(--panel-light);padding:12px;border-left:4px solid var(--blue);border-radius:4px;font-size:13px;line-height:1.6;margin-bottom:14px;max-height:180px;overflow-y:auto;}
+#options-wrap{display:flex;flex-direction:column;gap:10px;}
+.opt-btn{
+  text-align:left;background:var(--panel-light);border:2px solid var(--stone);color:#fff;
+  padding:12px 14px;border-radius:6px;font-family:var(--font-pixel);font-size:13px;cursor:pointer;
+  transition:.15s;display:flex;align-items:center;gap:10px;
+}
+.opt-btn:hover{border-color:var(--blue);background:#2f2f55;}
+.opt-btn .letter{background:var(--dark);width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.opt-btn.correct{border-color:var(--green);background:#1f4a2f;animation:pop .3s;}
+.opt-btn.incorrect{border-color:var(--red);background:#4a1f1f;animation:shake .4s;}
+.opt-btn.disabled{pointer-events:none;opacity:.7;}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+/* multi-select chip style reuses opt-btn with checkbox */
+.opt-btn .chk{width:16px;height:16px;border:2px solid var(--stone);border-radius:3px;flex-shrink:0;}
+.opt-btn.picked .chk{background:var(--blue);border-color:var(--blue);}
+
+/* order / drag tokens */
+#order-pool,#order-slots{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;padding:8px;border-radius:6px;background:var(--dark);margin-bottom:8px;}
+#order-slots{border:2px dashed var(--purple);}
+.token{background:var(--purple);color:#fff;padding:8px 12px;border-radius:5px;font-size:12px;cursor:grab;box-shadow:0 3px 0 #5a2f9e;}
+.token.placed{background:var(--blue);box-shadow:0 3px 0 #1a6a9e;}
+.token.dragging{opacity:.4;}
+
+/* match columns */
+.match-wrap{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;}
+.match-col{display:flex;flex-direction:column;gap:8px;}
+.match-item{background:var(--panel-light);padding:8px 12px;border-radius:5px;font-size:12px;cursor:pointer;border:2px solid var(--stone);min-width:120px;text-align:center;}
+.match-item.sel{border-color:var(--gold);}
+.match-item.matched{border-color:var(--green);opacity:.6;}
+
+#submit-row{display:flex;justify-content:center;gap:10px;margin-top:16px;}
+
+/* ---------- Feedback overlay ---------- */
+#feedback-overlay{position:absolute;inset:0;background:rgba(5,5,15,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;}
+#feedback-overlay.active{display:flex;}
+#feedback-card{background:var(--panel);border-radius:10px;padding:24px;max-width:520px;width:100%;text-align:center;box-shadow:0 0 40px rgba(0,0,0,.6);}
+#feedback-icon{font-size:52px;margin-bottom:8px;}
+#feedback-title{font-size:20px;margin-bottom:10px;letter-spacing:1px;}
+#feedback-title.ok{color:var(--green);}
+#feedback-title.bad{color:var(--red);}
+#feedback-explain{font-size:13px;line-height:1.6;background:var(--panel-light);padding:12px;border-radius:6px;text-align:left;margin-bottom:16px;}
+#feedback-explain b{color:var(--gold);}
+
+/* ---------- Results screen ---------- */
+#screen-results{align-items:center;justify-content:flex-start;overflow-y:auto;padding:20px;}
+.results-panel{background:var(--panel);border-radius:10px;padding:24px;max-width:640px;width:100%;text-align:center;margin-bottom:16px;}
+.big-score{font-size:44px;color:var(--gold);text-shadow:3px 3px 0 var(--dark);}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0;}
+.stat-box{background:var(--panel-light);padding:12px;border-radius:6px;}
+.stat-box .n{font-size:20px;color:var(--blue);font-weight:bold;}
+.stat-box .l{font-size:10px;color:var(--stone);text-transform:uppercase;}
+#stats-canvas{width:100%;max-width:600px;background:var(--panel-light);border-radius:8px;margin:10px 0;}
+.badges-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0;}
+.badge{background:var(--panel-light);border:2px solid var(--gold);border-radius:8px;padding:10px;width:90px;font-size:9px;text-align:center;}
+.badge .ic{font-size:24px;}
+.badge.locked{opacity:.3;border-color:var(--stone);filter:grayscale(1);}
+
+/* ---------- Particles / confetti ---------- */
+.particle{position:absolute;pointer-events:none;border-radius:50%;z-index:30;}
+.confetti-piece{position:absolute;width:8px;height:8px;pointer-events:none;z-index:30;animation:confettiFall linear forwards;}
+@keyframes confettiFall{to{transform:translateY(110vh) rotate(720deg);opacity:0;}}
+.floatxp{position:absolute;color:var(--gold);font-weight:bold;font-size:14px;pointer-events:none;z-index:30;animation:floatUp 1s ease-out forwards;}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-60px)}}
+
+/* ---------- Transition ---------- */
+#transition-veil{position:fixed;inset:0;background:var(--dark);z-index:50;display:none;align-items:center;justify-content:center;font-size:16px;color:var(--gold);}
+#transition-veil.active{display:flex;animation:veilFlash .5s;}
+@keyframes veilFlash{0%{opacity:0}30%{opacity:1}70%{opacity:1}100%{opacity:0}}
+
+.levelup-banner{position:absolute;top:14%;left:50%;transform:translateX(-50%);background:var(--gold);color:#3a2a00;padding:10px 24px;border-radius:6px;font-size:14px;z-index:40;box-shadow:0 0 30px var(--gold);animation:levelPop 2s ease forwards;}
+@keyframes levelPop{0%{opacity:0;transform:translateX(-50%) scale(.5)}15%{opacity:1;transform:translateX(-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-30px)}}
+
+::-webkit-scrollbar{width:8px;}
+::-webkit-scrollbar-thumb{background:var(--purple);border-radius:4px;}
+
+@media (max-width:600px){
+  .game-title{font-size:26px;}
+  #question-text{font-size:13px;}
+  .opt-btn{font-size:12px;padding:10px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- START SCREEN -->
+  <div id="screen-start" class="screen active">
+    <div class="bg-layer stars" id="stars-start"></div>
+    <div class="bg-layer clouds" id="clouds-start"></div>
+    <div class="bg-layer mountains" id="mtns-start"></div>
+    <div class="forest" id="forest-start"></div>
+    <div class="ground-blocks"></div>
+    <div class="title-card">
+      <div class="game-title">EXCOBA QUEST</div>
+      <div class="game-subtitle">⚔ Lenguaje Pixel Adventure ⚔</div>
+    </div>
+    <div class="start-panel pixel-border">
+      <label for="player-name">Nombre de tu héroe/heroína</label>
+      <input type="text" id="player-name" maxlength="18" placeholder="Escribe tu nombre...">
+      <label>Elige tu avatar</label>
+      <div class="avatar-row" id="avatar-row"></div>
+      <label>Elige tu modo de juego</label>
+      <div class="mode-row" id="mode-row">
+        <div class="mode-choice selected" data-mode="practica"><b>🌿 Práctica</b>Sin límite de tiempo, puedes ver la explicación de cada pregunta.</div>
+        <div class="mode-choice" data-mode="examen"><b>⏱ Examen</b>Cronómetro activo, no puedes regresar, resultado final.</div>
+      </div>
+      <button class="pbtn gold" id="btn-start-game">▶ COMENZAR AVENTURA</button>
+      <div id="continue-row" style="margin-top:10px;display:none;">
+        <button class="pbtn small" id="btn-continue">Continuar partida guardada</button>
+        <button class="pbtn small red" id="btn-reset">Borrar progreso</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="screen-game" class="screen">
+    <div class="bg-layer stars" id="stars-game"></div>
+    <div class="bg-layer clouds" id="clouds-game"></div>
+    <div class="bg-layer mountains" id="mtns-game"></div>
+    <div class="forest" id="forest-game"></div>
+    <div class="ground-blocks"></div>
+
+    <div id="hud">
+      <div class="hud-item">🧑 <span id="hud-name">-</span></div>
+      <div class="hud-item">⭐ Nv <span class="val" id="hud-level">1</span></div>
+      <div id="xpbar-wrap"><div id="xpbar-fill"></div></div>
+      <div class="hud-item">🪙 <span class="val" id="hud-coins">0</span></div>
+      <div class="hud-item">🔥 <span class="val" id="hud-streak">0</span></div>
+      <div class="hud-item hearts" id="hud-hearts"></div>
+      <div class="hud-item" id="timer-wrap">⏳ <span class="val" id="hud-timer">--:--</span></div>
+    </div>
+
+    <div id="quiz-wrap">
+      <div id="progress-track"><div id="progress-fill"></div></div>
+      <div style="font-size:11px;color:var(--blue);margin-bottom:8px;">Reactivo <span id="q-index">1</span> / 100</div>
+      <div class="qmeta" id="q-meta"></div>
+      <div id="question-card">
+        <div id="reading-block"></div>
+        <div id="question-text"></div>
+        <div id="options-wrap"></div>
+        <div id="submit-row"></div>
+      </div>
+    </div>
+
+    <div id="feedback-overlay">
+      <div id="feedback-card">
+        <div id="feedback-icon">🎉</div>
+        <div id="feedback-title" class="ok"></div>
+        <div id="feedback-explain"></div>
+        <button class="pbtn green" id="btn-next-q">Siguiente ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div id="screen-results" class="screen">
+    <div class="bg-layer stars" id="stars-res"></div>
+    <div class="results-panel pixel-border">
+      <div class="game-subtitle">🏆 RESULTADOS FINALES 🏆</div>
+      <div class="big-score" id="res-score">0</div>
+      <div style="color:var(--blue);font-size:12px;">Calificación: <span id="res-grade">-</span></div>
+      <div class="stat-grid" id="res-grid"></div>
+      <canvas id="stats-canvas" width="560" height="280"></canvas>
+      <div class="badges-row" id="badges-row"></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+        <button class="pbtn gold" id="btn-restart">🔁 Jugar de nuevo</button>
+        <button class="pbtn" id="btn-menu">🏠 Menú principal</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="transition-veil">Cargando siguiente nivel...</div>
+</div>
+<script>
+'use strict';
+/* =========================================================
+   EXCOBA QUEST — Motor del videojuego educativo
+   ========================================================= */
+
+/* ---------- Utilidades ---------- */
+function $(sel){return document.querySelector(sel);}
+function $all(sel){return document.querySelectorAll(sel);}
+function rand(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function shuffle(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=rand(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pad(n){return n<10?'0'+n:''+n;}
+
+/* ---------- Fondo decorativo (parallax) generado por JS ---------- */
+function buildBackground(prefix){
+  const starsBox=$('#stars-'+prefix), cloudsBox=$('#clouds-'+prefix),
+        mtnBox=$('#mtns-'+prefix), forestBox=$('#forest-'+prefix);
+  if(starsBox && !starsBox.dataset.built){
+    for(let i=0;i<40;i++){
+      const s=document.createElement('div');
+      s.className='star';
+      s.style.left=rand(0,100)+'%';s.style.top=rand(0,100)+'%';
+      s.style.animationDelay=(Math.random()*3)+'s';
+      starsBox.appendChild(s);
+    }
+    starsBox.dataset.built='1';
+  }
+  if(cloudsBox && !cloudsBox.dataset.built){
+    for(let i=0;i<5;i++){
+      const c=document.createElement('div');
+      c.className='cloud';
+      c.style.width=rand(30,60)+'px';c.style.height=rand(14,22)+'px';
+      c.style.top=rand(0,70)+'%';
+      c.style.animationDuration=rand(40,80)+'s';
+      c.style.animationDelay=(-rand(0,60))+'s';
+      cloudsBox.appendChild(c);
+    }
+    cloudsBox.dataset.built='1';
+  }
+  if(mtnBox && !mtnBox.dataset.built){
+    for(let i=0;i<8;i++){
+      const m=document.createElement('div');
+      m.className='mtn'+(i%2===0?' b':'');
+      m.style.left=(i*13)+'%';
+      m.style.borderBottomWidth=rand(80,140)+'px';
+      mtnBox.appendChild(m);
+    }
+    mtnBox.dataset.built='1';
+  }
+  if(forestBox && !forestBox.dataset.built){
+    for(let i=0;i<24;i++){
+      const t=document.createElement('div');
+      t.className='tree';
+      t.style.left=(i*4.2)+'%';
+      forestBox.appendChild(t);
+    }
+    forestBox.dataset.built='1';
+  }
+}
+
+/* ---------- Motor de audio retro (WebAudio, sin archivos externos) ---------- */
+const SFX=(function(){
+  let ctx=null;
+  function getCtx(){ if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ ctx=null; } } return ctx; }
+  function tone(freq,dur,type,vol,delay){
+    const c=getCtx(); if(!c) return;
+    const t0=c.currentTime+(delay||0);
+    const osc=c.createOscillator(); const gain=c.createGain();
+    osc.type=type||'square'; osc.frequency.setValueAtTime(freq,t0);
+    gain.gain.setValueAtTime(0,t0);
+    gain.gain.linearRampToValueAtTime(vol||0.12,t0+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }
+  return{
+    correct(){ tone(523,0.1,'square',0.1,0); tone(659,0.1,'square',0.1,0.09); tone(784,0.18,'square',0.12,0.18); },
+    incorrect(){ tone(220,0.18,'sawtooth',0.1,0); tone(160,0.25,'sawtooth',0.1,0.1); },
+    click(){ tone(880,0.05,'square',0.06,0); },
+    levelup(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.16,'square',0.12,i*0.11)); },
+    coin(){ tone(988,0.06,'square',0.09,0); tone(1318,0.1,'square',0.09,0.06); },
+    start(){ tone(392,0.1,'triangle',0.1,0); tone(523,0.1,'triangle',0.1,0.1); tone(659,0.16,'triangle',0.12,0.2); }
+  };
+})();
+
+/* ---------- Partículas / confeti ---------- */
+function spawnParticles(x,y,color,count){
+  const app=$('#app');
+  for(let i=0;i<(count||10);i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    const size=rand(3,7);
+    p.style.width=size+'px';p.style.height=size+'px';
+    p.style.background=color;
+    p.style.left=x+'px';p.style.top=y+'px';
+    app.appendChild(p);
+    const ang=Math.random()*Math.PI*2, dist=rand(30,90);
+    const dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist;
+    p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:0}],{duration:600+rand(0,300),easing:'ease-out'});
+    setTimeout(()=>p.remove(),1000);
+  }
+}
+function spawnConfetti(){
+  const app=$('#app'); const colors=['#ff6b9d','#4fc3f7','#ffd93d','#4ade80','#8b5cf6'];
+  for(let i=0;i<60;i++){
+    const c=document.createElement('div');
+    c.className='confetti-piece';
+    c.style.left=rand(0,100)+'%';
+    c.style.top='-10px';
+    c.style.background=colors[rand(0,colors.length-1)];
+    c.style.animationDuration=(1.6+Math.random()*1.6)+'s';
+    c.style.animationDelay=(Math.random()*0.6)+'s';
+    app.appendChild(c);
+    setTimeout(()=>c.remove(),3600);
+  }
+}
+function floatXP(text,x,y){
+  const app=$('#app');
+  const f=document.createElement('div');
+  f.className='floatxp'; f.textContent=text;
+  f.style.left=x+'px'; f.style.top=y+'px';
+  app.appendChild(f);
+  setTimeout(()=>f.remove(),1000);
+}
+
+/* =========================================================
+   BANCO DE REACTIVOS — 100 preguntas
+   Nivel Primaria (20) · Nivel Secundaria (20) · Especialidad Lenguaje (60)
+   ========================================================= */
+const QUESTIONS = [
+
+/* ================= NIVEL PRIMARIA (20) ================= */
+{id:'q1',level:'primaria',category:'Ortografía',sub:'b/v',type:'mcq',difficulty:'facil',
+ question:`Completa correctamente: "El ni__o subió a la __arca para cruzar el río."`,
+ options:[`niño / barca`,`niño / varca`,`niño / barca (con v)`,`nibo / barca`],
+ correct:0,
+ explanation:`La palabra correcta es <b>barca</b> (embarcación), se escribe con <b>b</b>. Regla: después de "bar-" muchas palabras relacionadas con embarcaciones y contenedores llevan b (barco, barril, barca).`},
+
+{id:'q2',level:'primaria',category:'Ortografía',sub:'s/c/z',type:'mcq',difficulty:'facil',
+ question:`¿Cuál palabra está escrita correctamente?`,
+ options:[`Cabesa`,`Cabeza`,`Cabeça`,`Kabeza`],
+ correct:1,
+ explanation:`Se escribe <b>cabeza</b> con <b>z</b>. Regla: el sonido /s/ antes de a, o, u suele representarse con z en muchas palabras de origen patrimonial (cabeza, taza, zapato).`},
+
+{id:'q3',level:'primaria',category:'Ortografía',sub:'g/j',type:'fill',difficulty:'medio',
+ question:`Elige la opción que completa correctamente: "El __irasol crece hacia la luz."`,
+ options:[`girasol`,`jirasol`,`guirasol`,`hirasol`],
+ correct:0,
+ explanation:`Se escribe <b>girasol</b> con <b>g</b>. Regla: las palabras que empiezan con "gira-" (relacionadas con girar) se escriben con g.`},
+
+{id:'q4',level:'primaria',category:'Ortografía',sub:'ll/y',type:'mcq',difficulty:'facil',
+ question:`¿Qué palabra usa correctamente "ll" o "y"?`,
+ options:[`Yave`,`Llave`,`Llabe`,`Yabe`],
+ correct:1,
+ explanation:`La palabra correcta es <b>llave</b>, con doble ele (ll). Es un caso que debe memorizarse ya que ll y y suenan igual (yeísmo) en la mayoría de hispanohablantes.`},
+
+{id:'q5',level:'primaria',category:'Ortografía',sub:'h',type:'tf',difficulty:'facil',
+ question:`La palabra "huevo" se escribe con h porque después de la h muda suele seguir un diptongo "ue". Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> Las palabras que comienzan con el diptongo "ue" se escriben con h inicial: huevo, hueso, huerta, hueco.`},
+
+{id:'q6',level:'primaria',category:'Ortografía',sub:'acentuación',type:'mcq',difficulty:'medio',
+ question:`¿Cuál de las siguientes palabras necesita tilde?`,
+ options:[`camion`,`arbol`,`facil`,`mesa`],
+ correct:0,
+ explanation:`<b>Camión</b> lleva tilde porque es una palabra aguda terminada en "n". Las otras (árbol, fácil) también la llevarían, pero entre las opciones "mesa" no la necesita y "camión" sí es la que falta acentuar correctamente en esta lista.`},
+
+{id:'q7',level:'primaria',category:'Ortografía',sub:'acentuación',type:'mcq',difficulty:'medio',
+ question:`Identifica la palabra esdrújula (todas las esdrújulas llevan tilde):`,
+ options:[`Rápido`,`Reloj`,`Feliz`,`Caminar`],
+ correct:0,
+ explanation:`<b>Rápido</b> es esdrújula porque el acento cae en la antepenúltima sílaba (RÁ-pi-do). Todas las palabras esdrújulas se acentúan sin excepción.`},
+
+{id:'q8',level:'primaria',category:'Ortografía',sub:'signos de puntuación',type:'mcq',difficulty:'medio',
+ question:`¿Qué oración usa correctamente la coma?`,
+ options:[`Compré, manzanas peras y uvas.`,`Compré manzanas, peras y uvas.`,`Compré manzanas peras, y uvas.`,`Compré, manzanas, peras, y, uvas.`],
+ correct:1,
+ explanation:`La coma se usa para separar los elementos de una enumeración, pero no antes del último elemento si va precedido de "y": <b>"Compré manzanas, peras y uvas."</b>`},
+
+{id:'q9',level:'primaria',category:'Ortografía',sub:'s/c/z',type:'fill',difficulty:'medio',
+ question:`Completa: "La __ena del cine estaba muy oscura."`,
+ options:[`escena`,`ecena`,`ezena`,`hescena`],
+ correct:0,
+ explanation:`Se escribe <b>escena</b>, con "sc". Es una palabra de origen culto (del latín "scena") que conserva ese grupo consonántico.`},
+
+{id:'q10',level:'primaria',category:'Ortografía',sub:'g/j',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál palabra está mal escrita?`,
+ options:[`Jirafa`,`Jinete`,`Jeneral`,`Jardín`],
+ correct:2,
+ explanation:`Lo correcto es <b>general</b>, con g, no "jeneral". Regla: las palabras terminadas en "-general", "-gente", "-gencia" se escriben con g.`},
+
+{id:'q11',level:'primaria',category:'Sintaxis básica',sub:'sujeto',type:'mcq',difficulty:'facil',
+ question:`En la oración "Los perros del vecino ladran toda la noche", ¿cuál es el sujeto?`,
+ options:[`Ladran toda la noche`,`Los perros del vecino`,`Toda la noche`,`Del vecino`],
+ correct:1,
+ explanation:`El sujeto es <b>"Los perros del vecino"</b>, porque es de quién se dice algo (que ladran). El resto de la oración es el predicado.`},
+
+{id:'q12',level:'primaria',category:'Sintaxis básica',sub:'núcleo',type:'mcq',difficulty:'medio',
+ question:`¿Cuál es el núcleo del sujeto en "La pequeña gata blanca duerme en el sofá"?`,
+ options:[`Pequeña`,`Blanca`,`Gata`,`Sofá`],
+ correct:2,
+ explanation:`El núcleo del sujeto es <b>"gata"</b>, el sustantivo principal. "Pequeña" y "blanca" son adjetivos que la modifican.`},
+
+{id:'q13',level:'primaria',category:'Sintaxis básica',sub:'predicado',type:'mcq',difficulty:'medio',
+ question:`En "Mi hermano compró un regalo para mamá", ¿cuál es el predicado?`,
+ options:[`Mi hermano`,`Compró un regalo para mamá`,`Un regalo`,`Para mamá`],
+ correct:1,
+ explanation:`El predicado es <b>"compró un regalo para mamá"</b>, ya que es todo lo que se dice acerca del sujeto "Mi hermano".`},
+
+{id:'q14',level:'primaria',category:'Sintaxis básica',sub:'concordancia',type:'mcq',difficulty:'facil',
+ question:`¿Qué oración tiene concordancia correcta entre sujeto y verbo?`,
+ options:[`Los niños juega en el parque.`,`Los niños juegan en el parque.`,`El niño juegan en el parque.`,`Los niño juega en el parque.`],
+ correct:1,
+ explanation:`La concordancia correcta es <b>"Los niños juegan"</b>: sujeto plural con verbo en plural.`},
+
+{id:'q15',level:'primaria',category:'Sintaxis básica',sub:'concordancia',type:'tf',difficulty:'medio',
+ question:`En español, el adjetivo debe concordar en género y número con el sustantivo al que modifica. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> Por ejemplo: "casas blancas" (femenino plural) o "libro nuevo" (masculino singular).`},
+
+{id:'q16',level:'primaria',category:'Tipos de texto',sub:'cuento',type:'mcq',difficulty:'facil',
+ question:`¿Cuál es una característica principal del cuento como tipo de texto?`,
+ options:[`Presenta datos científicos comprobables`,`Narra una historia breve, generalmente ficticia, con inicio, desarrollo y desenlace`,`Da instrucciones paso a paso`,`Informa sobre hechos noticiosos recientes`],
+ correct:1,
+ explanation:`El <b>cuento</b> es una narración breve de ficción con estructura de inicio, desarrollo y desenlace, y pocos personajes.`},
+
+{id:'q17',level:'primaria',category:'Tipos de texto',sub:'reportaje',type:'mcq',difficulty:'medio',
+ question:`Un reportaje periodístico se distingue porque...`,
+ options:[`Inventa personajes y lugares fantásticos`,`Investiga y profundiza en un hecho de interés, combinando datos e información contextual`,`Da órdenes o mandatos al lector`,`Solo expresa opiniones personales sin datos`],
+ correct:1,
+ explanation:`El <b>reportaje</b> es un texto periodístico que investiga y profundiza en un tema de actualidad, combinando información objetiva y contexto.`},
+
+{id:'q18',level:'primaria',category:'Tipos de texto',sub:'instructivo',type:'mcq',difficulty:'facil',
+ question:`¿Qué tipo de texto usarías para explicar cómo armar un juguete?`,
+ options:[`Poema`,`Texto instructivo`,`Fábula`,`Biografía`],
+ correct:1,
+ explanation:`El <b>texto instructivo</b> presenta pasos ordenados (a menudo numerados) para realizar una tarea, como armar un juguete o seguir una receta.`},
+
+{id:'q19',level:'primaria',category:'Tipos de texto',sub:'metáfora',type:'mcq',difficulty:'medio',
+ question:`¿Cuál oración contiene una metáfora?`,
+ options:[`Sus ojos son como dos luceros.`,`Sus ojos son dos luceros.`,`Sus ojos brillaban mucho.`,`Sus ojos parecían cansados.`],
+ correct:1,
+ explanation:`<b>"Sus ojos son dos luceros"</b> es una metáfora: identifica directamente una cosa con otra sin usar "como". La primera opción es un símil porque usa "como".`},
+
+{id:'q20',level:'primaria',category:'Tipos de texto',sub:'símil',type:'mcq',difficulty:'facil',
+ question:`¿Cuál de las siguientes frases es un símil?`,
+ options:[`El tiempo es oro.`,`Corría veloz como el viento.`,`Sus palabras eran flechas.`,`El mundo es un pañuelo.`],
+ correct:1,
+ explanation:`<b>"Corría veloz como el viento"</b> es un símil porque compara dos elementos usando el nexo "como". Las demás son metáforas.`},
+
+/* ================= NIVEL SECUNDARIA (20) ================= */
+{id:'q21',level:'secundaria',category:'Comprensión lectora',sub:'texto informativo',type:'mcq',difficulty:'medio',
+ reading:`El agua cubre cerca del 71% de la superficie terrestre, pero solo el 2.5% de ella es agua dulce. De esa pequeña porción, la mayor parte está congelada en glaciares y casquetes polares, por lo que el agua dulce disponible para el consumo humano es todavía más limitada. Por esta razón, diversos organismos internacionales promueven campañas para el cuidado y uso responsable del agua.`,
+ question:`Según el texto, ¿por qué el agua dulce disponible para el consumo humano es tan limitada?`,
+ options:[`Porque toda el agua del planeta está contaminada`,`Porque la mayor parte del agua dulce está congelada en glaciares y casquetes polares`,`Porque el 71% de la superficie terrestre es agua salada`,`Porque los organismos internacionales restringen su uso`],
+ correct:1,
+ explanation:`El texto indica que <b>la mayor parte del agua dulce está congelada</b> en glaciares y casquetes polares, lo que reduce la cantidad disponible para consumo humano.`},
+
+{id:'q22',level:'secundaria',category:'Comprensión lectora',sub:'texto periodístico',type:'mcq',difficulty:'medio',
+ reading:`Una nota periodística publicada ayer informó que el ayuntamiento local instalará nuevos contenedores de reciclaje en diez colonias durante el próximo mes, como parte de un programa piloto que busca reducir en un 15% los residuos que llegan al relleno sanitario.`,
+ question:`¿Cuál es la idea principal de la nota periodística?`,
+ options:[`El relleno sanitario de la ciudad está cerrado`,`El ayuntamiento instalará contenedores de reciclaje como parte de un programa para reducir residuos`,`Diez colonias fueron sancionadas por no reciclar`,`El programa piloto ya redujo los residuos en un 15%`],
+ correct:1,
+ explanation:`La idea principal es que <b>el ayuntamiento instalará contenedores de reciclaje</b> en diez colonias, dentro de un programa piloto para reducir residuos.`},
+
+{id:'q23',level:'secundaria',category:'Comprensión lectora',sub:'texto literario',type:'mcq',difficulty:'dificil',
+ reading:`El viejo pescador miraba el mar cada amanecer, como quien busca en el horizonte la respuesta a una pregunta que nunca formuló en voz alta. Sus manos, curtidas por la sal y los años, aún recordaban el peso de las redes llenas.`,
+ question:`¿Qué recurso literario predomina en la frase "como quien busca en el horizonte la respuesta a una pregunta que nunca formuló en voz alta"?`,
+ options:[`Onomatopeya`,`Comparación (símil)`,`Hipérbole`,`Personificación`],
+ correct:1,
+ explanation:`Se trata de una <b>comparación o símil</b>, introducida por "como", que asocia la mirada del pescador con la búsqueda de una respuesta.`},
+
+{id:'q24',level:'secundaria',category:'Comprensión lectora',sub:'hechos y opiniones',type:'multi',difficulty:'medio',
+ question:`Selecciona TODOS los enunciados que son HECHOS (afirmaciones verificables, no opiniones):`,
+ options:[`El agua hierve a 100°C al nivel del mar`,`Esta es la mejor película del año`,`México tiene 32 entidades federativas`,`El chocolate es el postre más delicioso`],
+ correct:[0,2],
+ explanation:`Son hechos verificables: <b>"el agua hierve a 100°C al nivel del mar"</b> y <b>"México tiene 32 entidades federativas"</b>. Las otras dos expresan gustos u opiniones personales.`},
+
+{id:'q25',level:'secundaria',category:'Identificación textual',sub:'oración temática',type:'mcq',difficulty:'medio',
+ reading:`Los volcanes son montañas formadas por la acumulación de materiales expulsados desde el interior de la Tierra. Existen volcanes activos, inactivos y extintos, dependiendo de su actividad eruptiva reciente. México cuenta con varios volcanes importantes, como el Popocatépetl y el Volcán de Fuego de Colima.`,
+ question:`¿Cuál es la oración temática (idea que introduce el tema) del párrafo?`,
+ options:[`México cuenta con varios volcanes importantes`,`Los volcanes son montañas formadas por la acumulación de materiales expulsados desde el interior de la Tierra`,`Existen volcanes activos, inactivos y extintos`,`El Popocatépetl es un volcán activo`],
+ correct:1,
+ explanation:`La oración temática es la primera: <b>define qué es un volcán</b> y da pie a que el resto del párrafo lo desarrolle.`},
+
+{id:'q26',level:'secundaria',category:'Identificación textual',sub:'idea principal',type:'mcq',difficulty:'medio',
+ reading:`El ejercicio regular mejora la salud cardiovascular, ayuda a mantener un peso saludable y reduce el estrés. Además, favorece la calidad del sueño y fortalece el sistema inmunológico. Por estas razones, los especialistas recomiendan al menos 30 minutos de actividad física diaria.`,
+ question:`¿Cuál enunciado resume mejor la idea principal del texto?`,
+ options:[`El ejercicio solo sirve para bajar de peso`,`El ejercicio regular ofrece múltiples beneficios para la salud, por lo que se recomienda practicarlo diariamente`,`Los especialistas están en desacuerdo sobre el ejercicio`,`El sueño no tiene relación con la actividad física`],
+ correct:1,
+ explanation:`La idea principal integra los beneficios mencionados y la recomendación final: <b>practicar ejercicio regularmente por sus múltiples beneficios</b>.`},
+
+{id:'q27',level:'secundaria',category:'Identificación textual',sub:'hecho',type:'tf',difficulty:'facil',
+ question:`"La Ciudad de México es la capital de México" es un hecho, no una opinión. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> Es un dato objetivo y verificable, por lo tanto es un hecho.`},
+
+{id:'q28',level:'secundaria',category:'Identificación textual',sub:'opinión',type:'mcq',difficulty:'facil',
+ question:`¿Cuál de las siguientes oraciones expresa una OPINIÓN?`,
+ options:[`El libro tiene 300 páginas`,`Este es, sin duda, el mejor libro que he leído`,`El libro fue publicado en 2010`,`El libro pesa medio kilogramo`],
+ correct:1,
+ explanation:`<b>"Este es, sin duda, el mejor libro que he leído"</b> expresa un juicio de valor personal, por lo tanto es una opinión, no un hecho comprobable.`},
+
+{id:'q29',level:'secundaria',category:'Sintaxis',sub:'coma',type:'mcq',difficulty:'medio',
+ question:`¿En qué oración la coma está usada correctamente para separar un vocativo?`,
+ options:[`Juan, ven aquí un momento.`,`Juan ven, aquí un momento.`,`Juan ven aquí, un momento.`,`Juan, ven, aquí un momento.`],
+ correct:0,
+ explanation:`<b>"Juan, ven aquí un momento."</b> es correcta: el vocativo "Juan" (a quien se llama) se separa con coma del resto de la oración.`},
+
+{id:'q30',level:'secundaria',category:'Sintaxis',sub:'coordinadas',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál oración es coordinada (dos oraciones independientes unidas por un nexo)?`,
+ options:[`Quiero que vengas temprano.`,`Estudié mucho, pero no aprobé el examen.`,`El niño que corre es mi hermano.`,`Cuando llegues, avísame.`],
+ correct:1,
+ explanation:`<b>"Estudié mucho, pero no aprobé el examen"</b> une dos oraciones independientes mediante el nexo coordinante "pero" (adversativa).`},
+
+{id:'q31',level:'secundaria',category:'Sintaxis',sub:'subordinadas',type:'mcq',difficulty:'dificil',
+ question:`Identifica la oración subordinada en: "El libro que me prestaste es fascinante."`,
+ options:[`El libro es fascinante`,`que me prestaste`,`El libro que me prestaste`,`es fascinante`],
+ correct:1,
+ explanation:`<b>"que me prestaste"</b> es una subordinada adjetiva que depende del sustantivo "libro" y no tiene sentido completo por sí sola.`},
+
+{id:'q32',level:'secundaria',category:'Sintaxis',sub:'nexos',type:'mcq',difficulty:'medio',
+ question:`¿Qué nexo completa correctamente la oración: "Iré a la fiesta ___ termine mi tarea"?`,
+ options:[`aunque`,`sin embargo`,`en cuanto`,`porque`],
+ correct:2,
+ explanation:`<b>"En cuanto"</b> es un nexo temporal adecuado que indica que una acción ocurrirá inmediatamente después de otra.`},
+
+{id:'q33',level:'secundaria',category:'Sintaxis',sub:'nexos',type:'fill',difficulty:'medio',
+ question:`Completa con el nexo adversativo correcto: "Quería salir, ___ estaba lloviendo mucho."`,
+ options:[`pero`,`y`,`porque`,`entonces`],
+ correct:0,
+ explanation:`<b>"Pero"</b> es un nexo adversativo que contrapone dos ideas: querer salir y la lluvia que lo impide.`},
+
+{id:'q34',level:'secundaria',category:'Vocabulario',sub:'sinónimos',type:'mcq',difficulty:'medio',
+ question:`¿Cuál palabra es sinónimo de "veloz"?`,
+ options:[`Lento`,`Rápido`,`Pesado`,`Tranquilo`],
+ correct:1,
+ explanation:`<b>"Rápido"</b> es sinónimo de "veloz": ambas expresan la idea de gran velocidad.`},
+
+{id:'q35',level:'secundaria',category:'Vocabulario',sub:'pronombres',type:'mcq',difficulty:'medio',
+ question:`En la oración "Le di el libro a María", ¿qué función cumple "le"?`,
+ options:[`Sujeto`,`Pronombre de objeto indirecto`,`Adjetivo`,`Artículo`],
+ correct:1,
+ explanation:`<b>"Le"</b> funciona como pronombre de objeto indirecto, ya que indica a quién se le dio el libro (a María).`},
+
+{id:'q36',level:'secundaria',category:'Vocabulario',sub:'cohesión',type:'mcq',difficulty:'dificil',
+ question:`¿Qué palabra funciona como conector de cohesión para indicar consecuencia?`,
+ options:[`Sin embargo`,`Por lo tanto`,`Aunque`,`Mientras tanto`],
+ correct:1,
+ explanation:`<b>"Por lo tanto"</b> introduce una consecuencia lógica de lo dicho anteriormente, dando cohesión al texto.`},
+
+{id:'q37',level:'secundaria',category:'Vocabulario',sub:'sustitución léxica',type:'mcq',difficulty:'dificil',
+ reading:`Ana compró un perro. El animal se llama Toby y le encanta jugar en el jardín.`,
+ question:`¿Qué palabra del segundo enunciado sustituye léxicamente a "perro" para evitar la repetición?`,
+ options:[`Ana`,`El animal`,`Jardín`,`Jugar`],
+ correct:1,
+ explanation:`<b>"El animal"</b> es una sustitución léxica (hiperónimo) que evita repetir la palabra "perro" y aporta cohesión al texto.`},
+
+{id:'q38',level:'secundaria',category:'Comprensión lectora',sub:'texto informativo',type:'tf',difficulty:'medio',
+ reading:`La fotosíntesis es el proceso mediante el cual las plantas transforman la energía solar en energía química, utilizando dióxido de carbono y agua para producir glucosa y oxígeno.`,
+ question:`Según el texto, la fotosíntesis produce glucosa y oxígeno a partir de dióxido de carbono y agua. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> El texto describe exactamente ese proceso: CO2 + agua + luz solar → glucosa + oxígeno.`},
+
+{id:'q39',level:'secundaria',category:'Identificación textual',sub:'idea principal',type:'order',difficulty:'dificil',
+ question:`Ordena las siguientes oraciones para formar un párrafo coherente sobre el reciclaje:`,
+ options:[
+   `Primero, es importante separar los residuos en orgánicos e inorgánicos.`,
+   `Después, los materiales inorgánicos se clasifican en papel, plástico, vidrio y metal.`,
+   `Finalmente, estos materiales se llevan a centros de acopio para su reutilización.`,
+   `El reciclaje es una práctica esencial para cuidar el medio ambiente.`
+ ],
+ correct:[3,0,1,2],
+ explanation:`El orden lógico presenta primero la idea general <b>("El reciclaje es esencial...")</b> y luego el proceso paso a paso: separar, clasificar y llevar a centros de acopio.`},
+
+{id:'q40',level:'secundaria',category:'Sintaxis',sub:'coma',type:'match',difficulty:'dificil',
+ question:`Relaciona cada oración con el uso de coma que ejemplifica:`,
+ left:[`Madrid, capital de España, es una gran ciudad.`,`Compré pan, leche y huevos.`,`Por otro lado, no todos están de acuerdo.`],
+ right:[`Enumeración`,`Aclaración (aposición)`,`Conector de inicio de oración`],
+ correct:[1,0,2],
+ explanation:`"Madrid, capital de España..." usa coma de <b>aclaración</b>; "pan, leche y huevos" es una <b>enumeración</b>; "Por otro lado," es un <b>conector</b> al inicio de la oración.`},
+
+/* ================= ESPECIALIDAD LENGUAJE — Taller de Lectura y Redacción (20) ================= */
+{id:'q41',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'funciones del lenguaje',type:'mcq',difficulty:'facil',
+ question:`"¡Qué hermoso atardecer!" es un ejemplo de la función del lenguaje...`,
+ options:[`Referencial`,`Emotiva o expresiva`,`Apelativa`,`Metalingüística`],
+ correct:1,
+ explanation:`Es función <b>emotiva o expresiva</b>, porque el emisor manifiesta sus sentimientos o emociones ante lo que observa.`},
+
+{id:'q42',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'funciones del lenguaje',type:'mcq',difficulty:'medio',
+ question:`"Cierra la puerta, por favor" ejemplifica la función del lenguaje...`,
+ options:[`Poética`,`Apelativa o conativa`,`Fática`,`Referencial`],
+ correct:1,
+ explanation:`Es función <b>apelativa o conativa</b>, pues busca influir en el receptor para que realice una acción.`},
+
+{id:'q43',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'funciones del lenguaje',type:'match',difficulty:'dificil',
+ question:`Relaciona cada enunciado con su función del lenguaje predominante:`,
+ left:[`"El agua hierve a 100°C."`,`"¿Me escuchas? ¿Bueno, bueno?"`,`"El verbo 'cantar' es de la primera conjugación."`],
+ right:[`Referencial`,`Fática`,`Metalingüística`],
+ correct:[0,1,2],
+ explanation:`El primer enunciado informa datos objetivos (<b>referencial</b>); el segundo verifica el canal de comunicación (<b>fática</b>); el tercero habla sobre el lenguaje mismo (<b>metalingüística</b>).`},
+
+{id:'q44',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'coherencia',type:'mcq',difficulty:'medio',
+ question:`La coherencia de un texto se refiere principalmente a...`,
+ options:[`El uso correcto de las tildes`,`La organización lógica de las ideas para que el texto tenga sentido global`,`El uso de sinónimos`,`La cantidad de párrafos que tiene el texto`],
+ correct:1,
+ explanation:`La <b>coherencia</b> es la propiedad textual que asegura que las ideas se organicen y relacionen lógicamente, dando sentido unitario al texto.`},
+
+{id:'q45',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'cohesión',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál recurso NO corresponde a la cohesión textual?`,
+ options:[`Uso de conectores`,`Sustitución por sinónimos o pronombres`,`Repetición innecesaria de las mismas palabras sin variación`,`Elipsis (omisión de elementos ya mencionados)`],
+ correct:2,
+ explanation:`La <b>repetición innecesaria</b> sin variación léxica no es un recurso de cohesión adecuado; de hecho, debilita la calidad del texto.`},
+
+{id:'q46',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'cohesión',type:'fill',difficulty:'dificil',
+ question:`Completa usando un recurso de cohesión anafórica: "Compré una laptop nueva. ___ es muy rápida."`,
+ options:[`Esta`,`Aquellos`,`Aquel`,`Esos`],
+ correct:0,
+ explanation:`<b>"Esta"</b> es un pronombre demostrativo que retoma anafóricamente "laptop", evitando la repetición y dando cohesión al texto.`},
+
+{id:'q47',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'adecuación',type:'mcq',difficulty:'medio',
+ question:`La adecuación textual se refiere a...`,
+ options:[`Que el texto no tenga errores ortográficos`,`Que el texto se ajuste a la situación comunicativa, el destinatario y el registro apropiado`,`Que el texto tenga muchas oraciones subordinadas`,`Que el texto use únicamente vocabulario técnico`],
+ correct:1,
+ explanation:`La <b>adecuación</b> implica ajustar el texto (registro, vocabulario, tono) a la situación comunicativa y al destinatario.`},
+
+{id:'q48',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'adecuación',type:'tf',difficulty:'medio',
+ question:`Un texto dirigido a niños pequeños y uno dirigido a especialistas en medicina deberían usar el mismo registro y vocabulario. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:1,
+ explanation:`<b>Falso.</b> El principio de adecuación exige ajustar el registro y el vocabulario según el destinatario y la situación comunicativa.`},
+
+{id:'q49',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'intención comunicativa',type:'mcq',difficulty:'medio',
+ question:`Un anuncio publicitario que busca convencerte de comprar un producto tiene principalmente una intención comunicativa...`,
+ options:[`Informativa neutra`,`Persuasiva`,`Estética pura`,`Fática`],
+ correct:1,
+ explanation:`La publicidad tiene una intención <b>persuasiva</b>: busca convencer o influir en las decisiones del receptor.`},
+
+{id:'q50',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'intención comunicativa',type:'mcq',difficulty:'dificil',
+ question:`Un manual de instrucciones tiene principalmente una intención comunicativa...`,
+ options:[`Persuasiva`,`Estética`,`Instructiva/directiva`,`Expresiva`],
+ correct:2,
+ explanation:`El manual busca <b>guiar acciones concretas</b> del lector (intención instructiva o directiva), indicando pasos a seguir.`},
+
+{id:'q51',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'coherencia',type:'order',difficulty:'dificil',
+ question:`Ordena las oraciones para que el párrafo tenga coherencia:`,
+ options:[
+   `Sin embargo, con el paso de los años, su popularidad disminuyó.`,
+   `El fax fue una tecnología muy popular en las oficinas durante los años ochenta.`,
+   `Hoy en día, es una herramienta prácticamente en desuso.`,
+   `Esto se debió principalmente a la llegada del correo electrónico.`
+ ],
+ correct:[1,0,3,2],
+ explanation:`El orden coherente presenta el tema (fax popular), luego el cambio (disminuyó), después la causa (correo electrónico) y finalmente la conclusión (en desuso hoy).`},
+
+{id:'q52',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'cohesión',type:'multi',difficulty:'dificil',
+ question:`Selecciona TODOS los conectores que indican relación de CAUSA-CONSECUENCIA:`,
+ options:[`Debido a que`,`Sin embargo`,`Por consiguiente`,`Aunque`],
+ correct:[0,2],
+ explanation:`<b>"Debido a que"</b> introduce causa y <b>"por consiguiente"</b> introduce consecuencia. "Sin embargo" y "aunque" expresan contraste u oposición.`},
+
+{id:'q53',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'funciones del lenguaje',type:'mcq',difficulty:'dificil',
+ question:`Un poema que cuida el ritmo, las metáforas y el sonido de las palabras por sí mismas evidencia principalmente la función del lenguaje...`,
+ options:[`Poética o estética`,`Referencial`,`Apelativa`,`Fática`],
+ correct:0,
+ explanation:`La <b>función poética o estética</b> centra la atención en la forma del mensaje mismo: ritmo, sonoridad y figuras literarias.`},
+
+{id:'q54',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'coherencia',type:'mcq',difficulty:'facil',
+ question:`Un párrafo que salta de un tema a otro sin relación lógica presenta un problema de...`,
+ options:[`Ortografía`,`Coherencia`,`Puntuación`,`Acentuación`],
+ correct:1,
+ explanation:`La falta de relación lógica entre ideas es un problema de <b>coherencia</b>, ya que el texto pierde su unidad de sentido.`},
+
+{id:'q55',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'adecuación',type:'mcq',difficulty:'medio',
+ question:`¿Cuál opción es más adecuada para un correo formal dirigido a un director de escuela?`,
+ options:[`"Qué onda profe, necesito el papel ya"`,`"Estimado director, solicito atentamente..."`,`"Oye, mándame eso porfa"`,`"Ya sabes que necesito el documento, ¿va?"`],
+ correct:1,
+ explanation:`<b>"Estimado director, solicito atentamente..."</b> usa un registro formal adecuado para dirigirse a una autoridad escolar.`},
+
+{id:'q56',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'cohesión',type:'fill',difficulty:'dificil',
+ question:`Completa con el conector adecuado: "El proyecto fue un éxito; ___, hubo algunos detalles por mejorar."`,
+ options:[`no obstante`,`por ejemplo`,`es decir`,`en consecuencia`],
+ correct:0,
+ explanation:`<b>"No obstante"</b> introduce una idea contraria o matizada respecto a lo dicho antes (el éxito del proyecto), funcionando como conector adversativo.`},
+
+{id:'q57',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'funciones del lenguaje',type:'mcq',difficulty:'medio',
+ question:`"Aló, ¿me escuchas bien?" ejemplifica la función del lenguaje...`,
+ options:[`Fática`,`Metalingüística`,`Poética`,`Referencial`],
+ correct:0,
+ explanation:`Es función <b>fática</b>: su propósito es verificar o mantener abierto el canal de comunicación.`},
+
+{id:'q58',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'intención comunicativa',type:'tf',difficulty:'medio',
+ question:`Un texto puede tener más de una intención comunicativa combinada, por ejemplo informar y persuadir al mismo tiempo. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> Muchos textos combinan intenciones, como un artículo de opinión que informa y a la vez busca persuadir al lector.`},
+
+{id:'q59',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'coherencia',type:'mcq',difficulty:'dificil',
+ reading:`El café se cultiva principalmente en zonas tropicales de altura. Las plantas de tomate requieren riego constante. El proceso de tueste determina en gran medida el sabor final del café.`,
+ question:`¿Qué problema presenta este breve párrafo?`,
+ options:[`Tiene errores ortográficos graves`,`Carece de coherencia: mezcla el tema del café con un dato sobre tomates que no se relaciona`,`Usa demasiados conectores`,`No tiene ningún problema`],
+ correct:1,
+ explanation:`El párrafo <b>rompe la coherencia</b> al introducir una idea sobre el tomate que no tiene relación con el tema central (el café).`},
+
+{id:'q60',level:'especialidad',category:'Taller de Lectura y Redacción',sub:'adecuación',type:'mcq',difficulty:'dificil',
+ question:`El registro coloquial se caracteriza por...`,
+ options:[`Vocabulario técnico y estructuras complejas`,`Lenguaje informal, cercano, con expresiones cotidianas y muletillas`,`Ausencia total de emociones`,`Uso exclusivo de tecnicismos jurídicos`],
+ correct:1,
+ explanation:`El <b>registro coloquial</b> es informal, espontáneo y cercano, típico de conversaciones cotidianas entre personas de confianza.`},
+
+/* ================= ESPECIALIDAD LENGUAJE — Semántica (20) ================= */
+{id:'q61',level:'especialidad',category:'Semántica',sub:'barbarismos',type:'mcq',difficulty:'facil',
+ question:`¿Cuál de las siguientes palabras es un barbarismo (uso incorrecto por influencia de otra lengua o mala formación)?`,
+ options:[`Haiga`,`Haya`,`Haga`,`Hayan`],
+ correct:0,
+ explanation:`<b>"Haiga"</b> es un barbarismo; la forma correcta del subjuntivo del verbo "haber" es "haya".`},
+
+{id:'q62',level:'especialidad',category:'Semántica',sub:'barbarismos',type:'mcq',difficulty:'dificil',
+ question:`Identifica el barbarismo en la siguiente oración: "Voy a andar a pie, o sea caminando de a poco."`,
+ options:[`Andar`,`De a poco`,`Caminando`,`Voy`],
+ correct:1,
+ explanation:`<b>"De a poco"</b> es un barbarismo (calco); la forma correcta en español estándar es "poco a poco".`},
+
+{id:'q63',level:'especialidad',category:'Semántica',sub:'solecismos',type:'mcq',difficulty:'medio',
+ question:`Un solecismo es...`,
+ options:[`Un error de vocabulario al usar una palabra inexistente`,`Un error de construcción sintáctica que infringe las reglas gramaticales`,`Una figura literaria`,`Un sinónimo poco usado`],
+ correct:1,
+ explanation:`El <b>solecismo</b> es un error de sintaxis, es decir, en la construcción de la oración (concordancia, régimen verbal, orden), no necesariamente en el vocabulario.`},
+
+{id:'q64',level:'especialidad',category:'Semántica',sub:'solecismos',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál oración contiene un solecismo?`,
+ options:[`Le dije a ella que viniera`,`Habían muchas personas en la fiesta`,`Ella vino temprano`,`Compré tres libros`,],
+ correct:1,
+ explanation:`<b>"Habían muchas personas"</b> es un solecismo: el verbo "haber" impersonal debe usarse en singular ("Había muchas personas"), sin importar el número de lo enumerado.`},
+
+{id:'q65',level:'especialidad',category:'Semántica',sub:'cacofonías',type:'mcq',difficulty:'medio',
+ question:`Una cacofonía es...`,
+ options:[`La repetición desagradable de sonidos similares en una frase`,`Un error ortográfico`,`Una palabra que no existe`,`Un signo de puntuación mal usado`],
+ correct:0,
+ explanation:`La <b>cacofonía</b> es la repetición de sonidos que produce un efecto sonoro desagradable al oído, por ejemplo: "el/lado del/lago".`},
+
+{id:'q66',level:'especialidad',category:'Semántica',sub:'cacofonías',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál oración presenta cacofonía?`,
+ options:[`La casa está lejos`,`La lala cantaba una canción`,`Anastasia asocia sus estadísticas satisfactoriamente`,`El perro corre rápido`],
+ correct:2,
+ explanation:`<b>"Anastasia asocia sus estadísticas satisfactoriamente"</b> repite excesivamente el sonido /s/, generando una cacofonía notoria.`},
+
+{id:'q67',level:'especialidad',category:'Semántica',sub:'anfibologías',type:'mcq',difficulty:'dificil',
+ question:`Una anfibología es...`,
+ options:[`Una palabra con dos significados opuestos (antónimos)`,`Una ambigüedad en el significado de una frase que permite más de una interpretación`,`Un error de puntuación`,`Una repetición de sonidos`],
+ correct:1,
+ explanation:`La <b>anfibología</b> es una ambigüedad sintáctica o semántica que genera confusión sobre el sentido real de un enunciado.`},
+
+{id:'q68',level:'especialidad',category:'Semántica',sub:'anfibologías',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál oración es anfibológica (ambigua)?`,
+ options:[`Vi a un hombre con un telescopio`,`Vi a un hombre alto`,`Vi al perro correr`,`Vi la película ayer`],
+ correct:0,
+ explanation:`<b>"Vi a un hombre con un telescopio"</b> es ambigua: no queda claro si yo usaba el telescopio para ver al hombre, o si el hombre tenía el telescopio.`},
+
+{id:'q69',level:'especialidad',category:'Semántica',sub:'prefijos griegos',type:'mcq',difficulty:'dificil',
+ question:`El prefijo griego "bio-" significa...`,
+ options:[`Tiempo`,`Vida`,`Agua`,`Tierra`],
+ correct:1,
+ explanation:`<b>"Bio-"</b> proviene del griego "bios" (vida), como en "biología" (estudio de la vida).`},
+
+{id:'q70',level:'especialidad',category:'Semántica',sub:'prefijos griegos',type:'match',difficulty:'dificil',
+ question:`Relaciona cada prefijo griego con su significado:`,
+ left:[`Cron-`,`Fil-`,`Fobia`],
+ right:[`Tiempo`,`Amor/afinidad`,`Temor/aversión`],
+ correct:[0,1,2],
+ explanation:`"Cron-" significa <b>tiempo</b> (cronología); "fil-" significa <b>amor o afinidad</b> (filosofía); "-fobia" significa <b>temor o aversión</b> (claustrofobia).`},
+
+{id:'q71',level:'especialidad',category:'Semántica',sub:'prefijos latinos',type:'mcq',difficulty:'dificil',
+ question:`El prefijo latino "sub-" significa...`,
+ options:[`Sobre`,`Debajo de`,`Entre`,`Contra`],
+ correct:1,
+ explanation:`<b>"Sub-"</b> significa "debajo de", como en "subterráneo" (bajo tierra) o "submarino" (bajo el mar).`},
+
+{id:'q72',level:'especialidad',category:'Semántica',sub:'prefijos latinos',type:'mcq',difficulty:'dificil',
+ question:`¿Qué palabra contiene el prefijo latino "inter-" con el significado de "entre"?`,
+ options:[`Interponer`,`Introducir`,`Infiltrar`,`Insistir`],
+ correct:0,
+ explanation:`<b>"Interponer"</b> contiene "inter-" (entre), es decir, poner algo entre dos cosas.`},
+
+{id:'q73',level:'especialidad',category:'Semántica',sub:'sufijos',type:'mcq',difficulty:'dificil',
+ question:`El sufijo "-itis" en palabras como "gastritis" o "faringitis" indica...`,
+ options:[`Cualidad`,`Profesión`,`Inflamación`,`Lugar`],
+ correct:2,
+ explanation:`El sufijo <b>"-itis"</b> proviene del griego y se usa para indicar inflamación en términos médicos.`},
+
+{id:'q74',level:'especialidad',category:'Semántica',sub:'sufijos',type:'fill',difficulty:'medio',
+ question:`Completa: "El sufijo '-logía' en 'biología' o 'geología' significa..."`,
+ options:[`Estudio o ciencia de`,`Enfermedad`,`Lugar donde se hace algo`,`Persona que practica un oficio`],
+ correct:0,
+ explanation:`El sufijo <b>"-logía"</b> proviene del griego "logos" y significa "estudio o tratado de", como en "biología" (estudio de la vida).`},
+
+{id:'q75',level:'especialidad',category:'Semántica',sub:'barbarismos',type:'multi',difficulty:'dificil',
+ question:`Selecciona TODAS las formas que son barbarismos (incorrectas):`,
+ options:[`Nadien`,`Nadie`,`Habemos`,`Estamos`],
+ correct:[0,2],
+ explanation:`<b>"Nadien"</b> y <b>"habemos"</b> son barbarismos comunes; las formas correctas son "nadie" y "estamos" (o "somos/estamos" según el contexto, nunca "habemos" con ese uso).`},
+
+{id:'q76',level:'especialidad',category:'Semántica',sub:'cacofonías',type:'tf',difficulty:'facil',
+ question:`La cacofonía es un recurso que los buenos redactores buscan intencionalmente para embellecer el texto. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:1,
+ explanation:`<b>Falso.</b> La cacofonía es un vicio del lenguaje que se debe evitar, ya que produce un efecto sonoro desagradable, salvo en usos poéticos muy deliberados.`},
+
+{id:'q77',level:'especialidad',category:'Semántica',sub:'solecismos',type:'mcq',difficulty:'dificil',
+ question:`¿Cuál oración corrige correctamente un solecismo de "dequeísmo"?`,
+ options:[`Pienso de que tienes razón`,`Pienso que tienes razón`,`Pienso de tienes razón`,`Pienso qué tienes razón`],
+ correct:1,
+ explanation:`La forma correcta es <b>"Pienso que tienes razón"</b>, sin la preposición "de" innecesaria (dequeísmo).`},
+
+{id:'q78',level:'especialidad',category:'Semántica',sub:'anfibologías',type:'mcq',difficulty:'dificil',
+ question:`Reescribe mentalmente: "La secretaria avisó al director que llegaría tarde." ¿Por qué es ambigua?`,
+ options:[`No es ambigua`,`No queda claro quién llegará tarde: la secretaria o el director`,`Falta un verbo`,`Tiene un error ortográfico`],
+ correct:1,
+ explanation:`Es una <b>anfibología</b> porque no se sabe si quien llegará tarde es la secretaria o el director.`},
+
+{id:'q79',level:'especialidad',category:'Semántica',sub:'prefijos griegos',type:'mcq',difficulty:'medio',
+ question:`El prefijo "mono-" significa...`,
+ options:[`Muchos`,`Uno, único`,`Dos`,`Ninguno`],
+ correct:1,
+ explanation:`<b>"Mono-"</b> significa "uno" o "único", como en "monólogo" (habla de una sola persona).`},
+
+{id:'q80',level:'especialidad',category:'Semántica',sub:'prefijos latinos',type:'mcq',difficulty:'facil',
+ question:`El prefijo "pre-" significa...`,
+ options:[`Después de`,`Antes de`,`Contra`,`Dentro de`],
+ correct:1,
+ explanation:`<b>"Pre-"</b> significa "antes de", como en "predecir" (decir algo antes de que ocurra).`},
+
+/* ================= ESPECIALIDAD LENGUAJE — Literatura (20) ================= */
+{id:'q81',level:'especialidad',category:'Literatura',sub:'géneros literarios',type:'mcq',difficulty:'facil',
+ question:`¿Cuáles son los tres géneros literarios mayores tradicionalmente reconocidos?`,
+ options:[`Narrativo, lírico y dramático`,`Cuento, novela y ensayo`,`Comedia, tragedia y drama`,`Prosa, verso y rima`],
+ correct:0,
+ explanation:`Los tres géneros mayores son el <b>narrativo</b> (cuenta historias), el <b>lírico</b> (expresa sentimientos) y el <b>dramático</b> (se representa mediante diálogo/teatro).`},
+
+{id:'q82',level:'especialidad',category:'Literatura',sub:'mito',type:'mcq',difficulty:'medio',
+ question:`El mito se caracteriza principalmente por...`,
+ options:[`Narrar hechos históricos comprobados`,`Explicar de forma simbólica el origen del mundo, los dioses o fenómenos naturales`,`Enseñar una moraleja mediante animales`,`Ser un texto exclusivamente en verso`],
+ correct:1,
+ explanation:`El <b>mito</b> es una narración tradicional que explica de forma simbólica el origen del mundo, los dioses o fenómenos de la naturaleza.`},
+
+{id:'q83',level:'especialidad',category:'Literatura',sub:'leyenda',type:'mcq',difficulty:'dificil',
+ question:`A diferencia del mito, la leyenda se caracteriza por...`,
+ options:[`Tratar exclusivamente sobre dioses`,`Mezclar elementos reales o históricos con elementos fantásticos, transmitida de generación en generación`,`Ser siempre un texto científico`,`No tener relación con la tradición oral`],
+ correct:1,
+ explanation:`La <b>leyenda</b> combina elementos históricos o reales con elementos fantásticos, y suele transmitirse oralmente, como "La Llorona".`},
+
+{id:'q84',level:'especialidad',category:'Literatura',sub:'tragedia',type:'mcq',difficulty:'medio',
+ question:`La tragedia, como género dramático, se caracteriza por...`,
+ options:[`Un desenlace cómico y feliz`,`Presentar un conflicto que conduce a un desenlace funesto o doloroso para el héroe`,`Ser siempre narrada en primera persona`,`No tener personajes definidos`],
+ correct:1,
+ explanation:`La <b>tragedia</b> presenta conflictos que suelen desembocar en un final doloroso o fatal para el protagonista, como en las obras de Sófocles.`},
+
+{id:'q85',level:'especialidad',category:'Literatura',sub:'comedia',type:'mcq',difficulty:'facil',
+ question:`La comedia, como género dramático, se distingue por...`,
+ options:[`Un tono grave con final trágico`,`Presentar situaciones con tono ligero o humorístico y, generalmente, un final feliz`,`No tener personajes`,`Tratar exclusivamente temas religiosos`],
+ correct:1,
+ explanation:`La <b>comedia</b> presenta situaciones con humor y suele terminar de forma favorable para los personajes.`},
+
+{id:'q86',level:'especialidad',category:'Literatura',sub:'drama',type:'mcq',difficulty:'dificil',
+ question:`El drama, como subgénero teatral intermedio, se caracteriza por...`,
+ options:[`Combinar elementos trágicos y cómicos, reflejando situaciones más cercanas a la vida cotidiana`,`Ser exclusivamente para niños`,`No representarse en un escenario`,`Tratar únicamente temas mitológicos`],
+ correct:0,
+ explanation:`El <b>drama</b> combina tono serio y elementos cotidianos, situándose entre la tragedia y la comedia clásicas.`},
+
+{id:'q87',level:'especialidad',category:'Literatura',sub:'novela',type:'mcq',difficulty:'facil',
+ question:`¿Qué distingue principalmente a la novela del cuento?`,
+ options:[`La novela es siempre más breve que el cuento`,`La novela tiene mayor extensión, más personajes y tramas más complejas`,`El cuento siempre tiene más de un narrador`,`No existen diferencias entre ambos`],
+ correct:1,
+ explanation:`La <b>novela</b> es más extensa que el cuento, con mayor desarrollo de personajes, tramas y subtramas.`},
+
+{id:'q88',level:'especialidad',category:'Literatura',sub:'poesía',type:'mcq',difficulty:'medio',
+ question:`Un recurso característico de la poesía es...`,
+ options:[`La ausencia total de ritmo`,`El uso del verso, la métrica y recursos como la rima y las figuras retóricas`,`Estar siempre escrita en prosa`,`Carecer de musicalidad`],
+ correct:1,
+ explanation:`La <b>poesía</b> emplea el verso, la métrica y figuras retóricas para lograr efectos rítmicos y estéticos.`},
+
+{id:'q89',level:'especialidad',category:'Literatura',sub:'ensayo',type:'mcq',difficulty:'medio',
+ question:`El ensayo se caracteriza por...`,
+ options:[`Ser una narración de ficción con personajes inventados`,`Exponer y argumentar la reflexión personal del autor sobre un tema, con libertad de estilo`,`Estar siempre escrito en verso`,`Ser exclusivamente un texto teatral`],
+ correct:1,
+ explanation:`El <b>ensayo</b> es un texto en prosa donde el autor expone y argumenta su punto de vista sobre un tema con relativa libertad estilística.`},
+
+{id:'q90',level:'especialidad',category:'Literatura',sub:'fábula',type:'mcq',difficulty:'facil',
+ question:`La fábula se caracteriza porque...`,
+ options:[`Sus personajes suelen ser animales que representan cualidades humanas y deja una moraleja`,`Siempre trata sobre héroes históricos`,`Nunca tiene una enseñanza`,`Se escribe exclusivamente en verso`],
+ correct:0,
+ explanation:`La <b>fábula</b> usa animales personificados para representar virtudes o defectos humanos y concluye con una moraleja.`},
+
+{id:'q91',level:'especialidad',category:'Literatura',sub:'movimientos literarios',type:'mcq',difficulty:'dificil',
+ question:`El Realismo Mágico, movimiento asociado a autores latinoamericanos, se caracteriza por...`,
+ options:[`Rechazar cualquier elemento fantástico`,`Integrar elementos fantásticos o mágicos dentro de un marco narrativo realista, presentándolos como algo natural`,`Ser un movimiento exclusivamente poético del siglo XVIII`,`Tratar solo temas científicos`],
+ correct:1,
+ explanation:`El <b>Realismo Mágico</b> presenta elementos fantásticos como parte natural de la realidad cotidiana, como en la obra de Gabriel García Márquez.`},
+
+{id:'q92',level:'especialidad',category:'Literatura',sub:'autores',type:'mcq',difficulty:'dificil',
+ question:`¿Quién es el autor de "Cien años de soledad"?`,
+ options:[`Mario Vargas Llosa`,`Gabriel García Márquez`,`Julio Cortázar`,`Jorge Luis Borges`],
+ correct:1,
+ explanation:`<b>Gabriel García Márquez</b>, escritor colombiano, es el autor de "Cien años de soledad", obra cumbre del Realismo Mágico.`},
+
+{id:'q93',level:'especialidad',category:'Literatura',sub:'autores',type:'mcq',difficulty:'medio',
+ question:`¿Quién escribió "El ingenioso hidalgo don Quijote de la Mancha"?`,
+ options:[`Lope de Vega`,`Miguel de Cervantes Saavedra`,`Francisco de Quevedo`,`Garcilaso de la Vega`],
+ correct:1,
+ explanation:`<b>Miguel de Cervantes Saavedra</b> es el autor de "Don Quijote de la Mancha", obra cumbre de la literatura española.`},
+
+{id:'q94',level:'especialidad',category:'Literatura',sub:'obras',type:'mcq',difficulty:'dificil',
+ question:`"Pedro Páramo" es una obra emblemática de la literatura mexicana escrita por...`,
+ options:[`Octavio Paz`,`Juan Rulfo`,`Carlos Fuentes`,`Rosario Castellanos`],
+ correct:1,
+ explanation:`<b>Juan Rulfo</b> escribió "Pedro Páramo", novela fundamental de la literatura mexicana del siglo XX.`},
+
+{id:'q95',level:'especialidad',category:'Literatura',sub:'movimientos literarios',type:'match',difficulty:'dificil',
+ question:`Relaciona cada movimiento literario con una de sus características principales:`,
+ left:[`Romanticismo`,`Renacimiento`,`Vanguardismo`],
+ right:[`Exalta la emoción, la subjetividad y la naturaleza`,`Retoma modelos grecolatinos y el humanismo`,`Rompe con las formas tradicionales y experimenta con el lenguaje`],
+ correct:[0,1,2],
+ explanation:`El <b>Romanticismo</b> exalta la emoción y subjetividad; el <b>Renacimiento</b> retoma el humanismo clásico; el <b>Vanguardismo</b> experimenta rompiendo tradiciones.`},
+
+{id:'q96',level:'especialidad',category:'Literatura',sub:'géneros literarios',type:'tf',difficulty:'medio',
+ question:`El cuento y la novela pertenecen al género narrativo. Verdadero o falso.`,
+ options:[`Verdadero`,`Falso`],
+ correct:0,
+ explanation:`<b>Verdadero.</b> Ambos son formas del género narrativo, ya que cuentan una historia a través de un narrador.`},
+
+{id:'q97',level:'especialidad',category:'Literatura',sub:'poesía',type:'mcq',difficulty:'dificil',
+ question:`En un poema, el conjunto de versos que forman una unidad separada por un espacio se llama...`,
+ options:[`Verso`,`Estrofa`,`Rima`,`Prosa`],
+ correct:1,
+ explanation:`La <b>estrofa</b> es el conjunto de versos agrupados que conforman una unidad dentro del poema.`},
+
+{id:'q98',level:'especialidad',category:'Literatura',sub:'obras',type:'mcq',difficulty:'dificil',
+ question:`"Romeo y Julieta" es una obra dramática (tragedia) escrita por...`,
+ options:[`Molière`,`William Shakespeare`,`Anton Chéjov`,`Federico García Lorca`],
+ correct:1,
+ explanation:`<b>William Shakespeare</b> escribió "Romeo y Julieta", una de las tragedias más reconocidas de la literatura universal.`},
+
+{id:'q99',level:'especialidad',category:'Literatura',sub:'fábula',type:'mcq',difficulty:'medio',
+ question:`Uno de los fabulistas más reconocidos, autor de "La liebre y la tortuga", es...`,
+ options:[`Esopo`,`Homero`,`Dante Alighieri`,`Virgilio`],
+ correct:0,
+ explanation:`<b>Esopo</b>, fabulista de la antigua Grecia, es reconocido por fábulas como "La liebre y la tortuga".`},
+
+{id:'q100',level:'especialidad',category:'Literatura',sub:'movimientos literarios',type:'mcq',difficulty:'dificil',
+ question:`El Modernismo hispanoamericano, encabezado por Rubén Darío, se caracterizó por...`,
+ options:[`El rechazo total de la métrica y el verso`,`La búsqueda de la renovación estética, el refinamiento formal y la musicalidad del lenguaje`,`Tratar exclusivamente temas científicos`,`Ser un movimiento exclusivo de la narrativa, sin poesía`],
+ correct:1,
+ explanation:`El <b>Modernismo</b>, con Rubén Darío como máximo exponente, buscó renovar la estética literaria mediante el refinamiento formal y la musicalidad.`},
+
+]; // fin QUESTIONS
+
+/* =========================================================
+   ESTADO DEL JUEGO Y SISTEMA RPG
+   ========================================================= */
+const AVATARS=['🧑‍🎓','🧙','🦸','🧝','🥷','👩‍🚀'];
+const XP_PER_LEVEL=100; // xp necesaria para subir de nivel (escala luego)
+const MAX_LEVEL=20;
+
+let STATE = {
+  name:'', avatar:'🧑‍🎓', mode:'practica',
+  level:1, xp:0, coins:0, streak:0, bestStreak:0, hearts:5,
+  order:[], // ids de preguntas en el orden de esta sesión
+  currentIndex:0,
+  answered:{}, // id -> {correct:bool, chosen:...}
+  correctCount:0, incorrectCount:0,
+  categoryStats:{}, // categoria -> {correct, total}
+  badges:{}, // badgeId -> true
+  startTime:null, timeLeft:0, timerId:null,
+  finished:false,
+  currentAnswerLocked:false
+};
+
+const BADGE_DEFS=[
+  {id:'primerpaso',ic:'🥾',name:'Primer paso',desc:'Responde tu primera pregunta'},
+  {id:'racha5',ic:'🔥',name:'Racha x5',desc:'5 respuestas correctas seguidas'},
+  {id:'racha10',ic:'💥',name:'Racha x10',desc:'10 respuestas correctas seguidas'},
+  {id:'nivel5',ic:'⭐',name:'Nivel 5',desc:'Alcanza el nivel 5'},
+  {id:'nivel10',ic:'🌟',name:'Nivel 10',desc:'Alcanza el nivel 10'},
+  {id:'nivel20',ic:'👑',name:'Maestro EXCOBA',desc:'Alcanza el nivel 20'},
+  {id:'perfecto',ic:'💯',name:'Racha perfecta',desc:'Termina el examen sin errores'},
+  {id:'literato',ic:'📚',name:'Literato',desc:'80% o más en Literatura'},
+  {id:'gramatico',ic:'✍️',name:'Gramático',desc:'80% o más en Ortografía/Sintaxis'},
+  {id:'completista',ic:'🏁',name:'Completista',desc:'Responde los 100 reactivos'}
+];
+
+function saveGame(){
+  try{
+    localStorage.setItem('excobaquest_save', JSON.stringify(STATE));
+  }catch(e){/* almacenamiento no disponible */}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem('excobaquest_save');
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return null;
+}
+function clearGame(){
+  try{ localStorage.removeItem('excobaquest_save'); }catch(e){}
+}
+
+function xpNeededForLevel(lvl){ return XP_PER_LEVEL + (lvl-1)*20; }
+
+function addXP(amount, x, y){
+  STATE.xp += amount;
+  if(x!==undefined) floatXP('+'+amount+' XP', x, y);
+  let needed = xpNeededForLevel(STATE.level);
+  while(STATE.xp >= needed && STATE.level < MAX_LEVEL){
+    STATE.xp -= needed;
+    STATE.level++;
+    onLevelUp();
+    needed = xpNeededForLevel(STATE.level);
+  }
+  if(STATE.level>=MAX_LEVEL) STATE.xp = Math.min(STATE.xp, needed);
+  updateHUD();
+}
+
+function onLevelUp(){
+  SFX.levelup();
+  spawnConfetti();
+  const banner=document.createElement('div');
+  banner.className='levelup-banner';
+  banner.textContent='🎉 ¡NIVEL '+STATE.level+' ALCANZADO! 🎉';
+  $('#screen-game').appendChild(banner);
+  setTimeout(()=>banner.remove(),2000);
+  if(STATE.level>=5) unlockBadge('nivel5');
+  if(STATE.level>=10) unlockBadge('nivel10');
+  if(STATE.level>=20) unlockBadge('nivel20');
+}
+
+function unlockBadge(id){
+  if(!STATE.badges[id]){
+    STATE.badges[id]=true;
+    const def=BADGE_DEFS.find(b=>b.id===id);
+    if(def){
+      const banner=document.createElement('div');
+      banner.className='levelup-banner';
+      banner.style.top='24%';
+      banner.textContent='🏅 Insignia desbloqueada: '+def.name;
+      $('#screen-game').appendChild(banner);
+      setTimeout(()=>banner.remove(),2000);
+    }
+  }
+}
+
+function addCoins(n){ STATE.coins+=n; SFX.coin(); updateHUD(); }
+
+function loseHeart(){
+  STATE.hearts = Math.max(0, STATE.hearts-1);
+  updateHUD();
+}
+
+function registerCategoryStat(category, correct){
+  if(!STATE.categoryStats[category]) STATE.categoryStats[category]={correct:0,total:0};
+  STATE.categoryStats[category].total++;
+  if(correct) STATE.categoryStats[category].correct++;
+}
+
+/* =========================================================
+   NAVEGACIÓN Y HUD
+   ========================================================= */
+function showScreen(id){
+  $all('.screen').forEach(s=>s.classList.remove('active'));
+  $('#'+id).classList.add('active');
+}
+
+function updateHUD(){
+  $('#hud-name').textContent = STATE.avatar+' '+STATE.name;
+  $('#hud-level').textContent = STATE.level;
+  $('#hud-coins').textContent = STATE.coins;
+  $('#hud-streak').textContent = STATE.streak;
+  const needed=xpNeededForLevel(STATE.level);
+  const pct = STATE.level>=MAX_LEVEL ? 100 : Math.min(100,(STATE.xp/needed)*100);
+  $('#xpbar-fill').style.width=pct+'%';
+  const heartsBox=$('#hud-hearts'); heartsBox.innerHTML='';
+  for(let i=0;i<5;i++){
+    const h=document.createElement('span');
+    h.className='heart';
+    h.textContent = i<STATE.hearts ? '❤️' : '🖤';
+    heartsBox.appendChild(h);
+  }
+  const prog = STATE.currentIndex/QUESTIONS.length*100;
+  $('#progress-fill').style.width=prog+'%';
+  $('#q-index').textContent=Math.min(STATE.currentIndex+1,QUESTIONS.length);
+}
+
+function startTimer(){
+  if(STATE.mode!=='examen') return;
+  const totalSeconds = QUESTIONS.length*45; // ~45s promedio por reactivo
+  STATE.timeLeft = STATE.timeLeft>0?STATE.timeLeft:totalSeconds;
+  clearInterval(STATE.timerId);
+  STATE.timerId=setInterval(()=>{
+    STATE.timeLeft--;
+    renderTimer();
+    if(STATE.timeLeft<=0){
+      clearInterval(STATE.timerId);
+      finishGame();
+    }
+  },1000);
+  renderTimer();
+}
+function renderTimer(){
+  const wrap=$('#timer-wrap');
+  if(STATE.mode!=='examen'){ $('#hud-timer').textContent='∞ Práctica'; wrap.classList.remove('low'); return; }
+  const m=Math.floor(STATE.timeLeft/60), s=STATE.timeLeft%60;
+  $('#hud-timer').textContent=pad(m)+':'+pad(s);
+  wrap.classList.toggle('low', STATE.timeLeft<60);
+}
+
+/* =========================================================
+   INICIO DE PARTIDA
+   ========================================================= */
+function initAvatarPicker(){
+  const row=$('#avatar-row'); row.innerHTML='';
+  AVATARS.forEach((a,i)=>{
+    const el=document.createElement('div');
+    el.className='avatar-choice'+(i===0?' selected':'');
+    el.textContent=a;
+    el.addEventListener('click',()=>{
+      $all('.avatar-choice').forEach(x=>x.classList.remove('selected'));
+      el.classList.add('selected');
+      STATE.avatar=a;
+      SFX.click();
+    });
+    row.appendChild(el);
+  });
+  STATE.avatar=AVATARS[0];
+}
+
+function initModePicker(){
+  $all('.mode-choice').forEach(el=>{
+    el.addEventListener('click',()=>{
+      $all('.mode-choice').forEach(x=>x.classList.remove('selected'));
+      el.classList.add('selected');
+      STATE.mode=el.dataset.mode;
+      SFX.click();
+    });
+  });
+}
+
+function newGameOrder(){
+  return shuffle(QUESTIONS.map(q=>q.id));
+}
+
+function startNewGame(){
+  const nameInput=$('#player-name').value.trim();
+  STATE = {
+    name: nameInput || 'Estudiante',
+    avatar: STATE.avatar || AVATARS[0],
+    mode: STATE.mode || 'practica',
+    level:1, xp:0, coins:0, streak:0, bestStreak:0, hearts:5,
+    order:newGameOrder(),
+    currentIndex:0,
+    answered:{},
+    correctCount:0, incorrectCount:0,
+    categoryStats:{},
+    badges:{},
+    startTime:Date.now(), timeLeft:0, timerId:null,
+    finished:false,
+    currentAnswerLocked:false
+  };
+  saveGame();
+  SFX.start();
+  showScreen('screen-game');
+  buildBackground('game');
+  updateHUD();
+  startTimer();
+  renderCurrentQuestion();
+}
+
+function continueGame(){
+  const loaded=loadGame();
+  if(!loaded) return;
+  STATE = loaded;
+  showScreen('screen-game');
+  buildBackground('game');
+  updateHUD();
+  startTimer();
+  renderCurrentQuestion();
+}
+
+/* =========================================================
+   RENDERIZADO DE PREGUNTAS POR TIPO
+   ========================================================= */
+function currentQuestion(){
+  const qid = STATE.order[STATE.currentIndex];
+  return QUESTIONS.find(q=>q.id===qid);
+}
+
+function diffLabel(d){ return d==='facil'?'Fácil':d==='medio'?'Medio':'Difícil'; }
+
+function renderCurrentQuestion(){
+  if(STATE.currentIndex >= STATE.order.length){ finishGame(); return; }
+  STATE.currentAnswerLocked=false;
+  const q=currentQuestion();
+  updateHUD();
+
+  $('#q-meta').innerHTML = `
+    <span class="tag">${q.level==='primaria'?'📗 Primaria':q.level==='secundaria'?'📘 Secundaria':'📙 Especialidad'}</span>
+    <span class="tag">${q.category}</span>
+    <span class="tag diff-${q.difficulty}">${diffLabel(q.difficulty)}</span>
+  `;
+
+  const readingBlock=$('#reading-block');
+  readingBlock.innerHTML = q.reading ? `<div class="reading-text">${q.reading}</div>` : '';
+
+  $('#question-text').innerHTML = q.question;
+  $('#submit-row').innerHTML='';
+
+  const wrap=$('#options-wrap'); wrap.innerHTML='';
+
+  if(q.type==='mcq' || q.type==='fill' || q.type==='tf'){
+    renderMCQ(q, wrap);
+  } else if(q.type==='multi'){
+    renderMulti(q, wrap);
+  } else if(q.type==='order'){
+    renderOrder(q, wrap);
+  } else if(q.type==='match'){
+    renderMatch(q, wrap);
+  }
+}
+
+function letterFor(i){ return String.fromCharCode(65+i); }
+
+function renderMCQ(q, wrap){
+  const shuffledIdx = shuffle(q.options.map((_,i)=>i));
+  shuffledIdx.forEach((origIdx)=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn';
+    btn.innerHTML = `<span class="letter">${letterFor(0)}</span><span>${q.options[origIdx]}</span>`;
+    btn.addEventListener('click',(ev)=>{
+      if(STATE.currentAnswerLocked) return;
+      STATE.currentAnswerLocked=true;
+      const isCorrect = origIdx===q.correct;
+      $all('.opt-btn').forEach(b=>b.classList.add('disabled'));
+      btn.classList.add(isCorrect?'correct':'incorrect');
+      if(!isCorrect){
+        const correctBtn=[...$all('.opt-btn')][shuffledIdx.indexOf(q.correct)];
+        if(correctBtn) correctBtn.classList.add('correct');
+      }
+      handleAnswer(q, isCorrect, ev.clientX, ev.clientY);
+    });
+    wrap.appendChild(btn);
+  });
+  // fix letters after shuffle order
+  [...wrap.children].forEach((btn,i)=>{ btn.querySelector('.letter').textContent=letterFor(i); });
+}
+
+function renderMulti(q, wrap){
+  const picked=new Set();
+  const shuffledIdx = shuffle(q.options.map((_,i)=>i));
+  shuffledIdx.forEach((origIdx,i)=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn';
+    btn.innerHTML = `<span class="chk"></span><span>${q.options[origIdx]}</span>`;
+    btn.addEventListener('click',()=>{
+      if(STATE.currentAnswerLocked) return;
+      SFX.click();
+      if(picked.has(origIdx)){ picked.delete(origIdx); btn.classList.remove('picked'); }
+      else { picked.add(origIdx); btn.classList.add('picked'); }
+    });
+    wrap.appendChild(btn);
+  });
+  const row=$('#submit-row');
+  const submitBtn=document.createElement('button');
+  submitBtn.className='pbtn gold';
+  submitBtn.textContent='Confirmar respuesta';
+  submitBtn.addEventListener('click',(ev)=>{
+    if(STATE.currentAnswerLocked) return;
+    if(picked.size===0) return;
+    STATE.currentAnswerLocked=true;
+    const correctSet=new Set(q.correct);
+    const isCorrect = picked.size===correctSet.size && [...picked].every(i=>correctSet.has(i));
+    [...wrap.children].forEach((btn,i)=>{
+      const origIdx=shuffledIdx[i];
+      btn.classList.add('disabled');
+      if(correctSet.has(origIdx)) btn.classList.add('correct');
+      else if(picked.has(origIdx)) btn.classList.add('incorrect');
+    });
+    handleAnswer(q, isCorrect, ev.clientX, ev.clientY);
+  });
+  row.appendChild(submitBtn);
+}
+
+function renderOrder(q, wrap){
+  const items = q.options.map((text,idx)=>({text, origIdx:idx}));
+  const pool = shuffle(items);
+  const slots = [];
+  wrap.innerHTML = `<div id="order-pool"></div><div style="font-size:11px;color:var(--blue);margin:6px 0;">Tu orden:</div><div id="order-slots"></div>`;
+  const poolBox=$('#order-pool'), slotsBox=$('#order-slots');
+
+  function renderTokens(){
+    poolBox.innerHTML='';
+    pool.forEach(item=>{
+      const t=document.createElement('div');
+      t.className='token';
+      t.textContent=item.text;
+      t.addEventListener('click',()=>{
+        if(STATE.currentAnswerLocked) return;
+        SFX.click();
+        slots.push(item);
+        pool.splice(pool.indexOf(item),1);
+        renderTokens(); renderSlots();
+      });
+      poolBox.appendChild(t);
+    });
+  }
+  function renderSlots(){
+    slotsBox.innerHTML='';
+    slots.forEach(item=>{
+      const t=document.createElement('div');
+      t.className='token placed';
+      t.textContent=item.text;
+      t.addEventListener('click',()=>{
+        if(STATE.currentAnswerLocked) return;
+        SFX.click();
+        pool.push(item);
+        slots.splice(slots.indexOf(item),1);
+        renderTokens(); renderSlots();
+      });
+      slotsBox.appendChild(t);
+    });
+  }
+  renderTokens(); renderSlots();
+
+  const row=$('#submit-row');
+  const submitBtn=document.createElement('button');
+  submitBtn.className='pbtn gold';
+  submitBtn.textContent='Confirmar orden';
+  submitBtn.addEventListener('click',(ev)=>{
+    if(STATE.currentAnswerLocked) return;
+    if(slots.length!==items.length) return;
+    STATE.currentAnswerLocked=true;
+    const chosenOrder = slots.map(s=>s.origIdx);
+    const isCorrect = JSON.stringify(chosenOrder)===JSON.stringify(q.correct);
+    slotsBox.querySelectorAll('.token').forEach(t=>t.style.pointerEvents='none');
+    handleAnswer(q, isCorrect, ev.clientX, ev.clientY);
+  });
+  row.appendChild(submitBtn);
+}
+
+function renderMatch(q, wrap){
+  const leftItems = q.left.map((text,idx)=>({text,idx}));
+  const rightItems = shuffle(q.right.map((text,idx)=>({text,idx})));
+  wrap.innerHTML = `<div class="match-wrap"><div class="match-col" id="match-left"></div><div class="match-col" id="match-right"></div></div>`;
+  const leftBox=$('#match-left'), rightBox=$('#match-right');
+  const matches={}; // leftIdx -> rightIdx
+  let selectedLeft=null;
+
+  leftItems.forEach(li=>{
+    const el=document.createElement('div');
+    el.className='match-item';
+    el.textContent=li.text;
+    el.dataset.idx=li.idx;
+    el.addEventListener('click',()=>{
+      if(STATE.currentAnswerLocked || matches[li.idx]!==undefined) return;
+      SFX.click();
+      $all('#match-left .match-item').forEach(x=>x.classList.remove('sel'));
+      el.classList.add('sel');
+      selectedLeft=li.idx;
+    });
+    leftBox.appendChild(el);
+  });
+  rightItems.forEach(ri=>{
+    const el=document.createElement('div');
+    el.className='match-item';
+    el.textContent=ri.text;
+    el.dataset.idx=ri.idx;
+    el.addEventListener('click',()=>{
+      if(STATE.currentAnswerLocked || selectedLeft===null) return;
+      if(Object.values(matches).includes(ri.idx)) return;
+      SFX.click();
+      matches[selectedLeft]=ri.idx;
+      document.querySelector('#match-left .match-item[data-idx="'+selectedLeft+'"]').classList.add('matched');
+      document.querySelector('#match-left .match-item[data-idx="'+selectedLeft+'"]').classList.remove('sel');
+      el.classList.add('matched');
+      selectedLeft=null;
+    });
+    rightBox.appendChild(el);
+  });
+
+  const row=$('#submit-row');
+  const submitBtn=document.createElement('button');
+  submitBtn.className='pbtn gold';
+  submitBtn.textContent='Confirmar relaciones';
+  submitBtn.addEventListener('click',(ev)=>{
+    if(STATE.currentAnswerLocked) return;
+    if(Object.keys(matches).length!==leftItems.length) return;
+    STATE.currentAnswerLocked=true;
+    let allCorrect=true;
+    leftItems.forEach(li=>{ if(matches[li.idx]!==q.correct[li.idx]) allCorrect=false; });
+    handleAnswer(q, allCorrect, ev.clientX, ev.clientY);
+  });
+  row.appendChild(submitBtn);
+}
+
+/* =========================================================
+   MANEJO DE RESPUESTA Y RETROALIMENTACIÓN
+   ========================================================= */
+function handleAnswer(q, isCorrect, clientX, clientY){
+  STATE.answered[q.id]={correct:isCorrect};
+  registerCategoryStat(q.category, isCorrect);
+
+  if(isCorrect){
+    STATE.correctCount++;
+    STATE.streak++;
+    STATE.bestStreak=Math.max(STATE.bestStreak, STATE.streak);
+    if(STATE.correctCount===1) unlockBadge('primerpaso');
+    if(STATE.streak===5) unlockBadge('racha5');
+    if(STATE.streak===10) unlockBadge('racha10');
+    const xpGain = q.difficulty==='facil'?10:q.difficulty==='medio'?15:20;
+    const coinGain = q.difficulty==='facil'?2:q.difficulty==='medio'?3:5;
+    SFX.correct();
+    spawnParticles(clientX||window.innerWidth/2, clientY||window.innerHeight/2, '#4ade80', 14);
+    addXP(xpGain, clientX, clientY);
+    addCoins(coinGain);
+  } else {
+    STATE.incorrectCount++;
+    STATE.streak=0;
+    SFX.incorrect();
+    loseHeart();
+  }
+  updateHUD();
+  saveGame();
+  showFeedback(q, isCorrect);
+}
+
+function showFeedback(q, isCorrect){
+  const overlay=$('#feedback-overlay');
+  $('#feedback-icon').textContent = isCorrect ? '🎉' : '💡';
+  const title=$('#feedback-title');
+  title.textContent = isCorrect ? '¡Correcto!' : 'Sigue intentando';
+  title.className = isCorrect ? 'ok' : 'bad';
+  $('#feedback-explain').innerHTML = q.explanation;
+  overlay.classList.add('active');
+}
+
+function nextQuestion(){
+  $('#feedback-overlay').classList.remove('active');
+  STATE.currentIndex++;
+  saveGame();
+  if(STATE.currentIndex >= STATE.order.length || STATE.hearts<=0){
+    finishGame();
+  } else {
+    // pequeña transición
+    const veil=$('#transition-veil');
+    veil.classList.add('active');
+    setTimeout(()=>{ veil.classList.remove('active'); renderCurrentQuestion(); }, 260);
+  }
+}
+
+/* =========================================================
+   FIN DEL JUEGO Y RESULTADOS
+   ========================================================= */
+function finishGame(){
+  if(STATE.finished) return;
+  STATE.finished=true;
+  clearInterval(STATE.timerId);
+  if(STATE.currentIndex>=100 || Object.keys(STATE.answered).length>=100) unlockBadge('completista');
+  if(STATE.incorrectCount===0 && STATE.correctCount>0) unlockBadge('perfecto');
+  const litStat=STATE.categoryStats['Literatura'];
+  if(litStat && litStat.total>0 && (litStat.correct/litStat.total)>=0.8) unlockBadge('literato');
+  let gramCorrect=0, gramTotal=0;
+  ['Ortografía','Sintaxis básica','Sintaxis'].forEach(c=>{
+    if(STATE.categoryStats[c]){ gramCorrect+=STATE.categoryStats[c].correct; gramTotal+=STATE.categoryStats[c].total; }
+  });
+  if(gramTotal>0 && (gramCorrect/gramTotal)>=0.8) unlockBadge('gramatico');
+
+  saveGame();
+  renderResults();
+  showScreen('screen-results');
+  buildBackground('res');
+  spawnConfetti();
+}
+
+function computeGrade(pct){
+  if(pct>=90) return 'Excelente (10)';
+  if(pct>=80) return 'Muy bien (9)';
+  if(pct>=70) return 'Bien (8)';
+  if(pct>=60) return 'Suficiente (7)';
+  if(pct>=50) return 'Regular (6)';
+  return 'Necesitas repasar (5 o menos)';
+}
+
+function renderResults(){
+  const total = STATE.correctCount + STATE.incorrectCount;
+  const pct = total>0 ? Math.round((STATE.correctCount/total)*100) : 0;
+  $('#res-score').textContent = pct+'%';
+  $('#res-grade').textContent = computeGrade(pct);
+
+  const elapsed = STATE.startTime ? Math.floor((Date.now()-STATE.startTime)/1000) : 0;
+  const em=Math.floor(elapsed/60), es=elapsed%60;
+
+  $('#res-grid').innerHTML = `
+    <div class="stat-box"><div class="n">${STATE.correctCount}</div><div class="l">Aciertos</div></div>
+    <div class="stat-box"><div class="n">${STATE.incorrectCount}</div><div class="l">Errores</div></div>
+    <div class="stat-box"><div class="n">${pad(em)}:${pad(es)}</div><div class="l">Tiempo</div></div>
+    <div class="stat-box"><div class="n">${STATE.level}</div><div class="l">Nivel alcanzado</div></div>
+    <div class="stat-box"><div class="n">${STATE.bestStreak}</div><div class="l">Mejor racha</div></div>
+    <div class="stat-box"><div class="n">${STATE.coins}</div><div class="l">Monedas</div></div>
+  `;
+
+  drawStatsChart();
+
+  const badgesRow=$('#badges-row'); badgesRow.innerHTML='';
+  BADGE_DEFS.forEach(b=>{
+    const unlocked=!!STATE.badges[b.id];
+    const el=document.createElement('div');
+    el.className='badge'+(unlocked?'':' locked');
+    el.innerHTML=`<div class="ic">${b.ic}</div><div>${b.name}</div>`;
+    el.title=b.desc;
+    badgesRow.appendChild(el);
+  });
+}
+
+function drawStatsChart(){
+  const canvas=$('#stats-canvas');
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const cats = Object.keys(STATE.categoryStats);
+  if(cats.length===0){
+    ctx.fillStyle='#888'; ctx.font='13px monospace';
+    ctx.fillText('Sin datos suficientes para graficar.',20,40);
+    return;
+  }
+  const barH=canvas.height/cats.length;
+  ctx.font='11px monospace';
+  cats.forEach((cat,i)=>{
+    const stat=STATE.categoryStats[cat];
+    const pct = stat.total>0 ? stat.correct/stat.total : 0;
+    const y=i*barH;
+    ctx.fillStyle='#2a2a4a';
+    ctx.fillRect(140, y+6, canvas.width-160, barH-14);
+    const barColor = pct>=0.7?'#4ade80':pct>=0.4?'#ffd93d':'#ff5252';
+    ctx.fillStyle=barColor;
+    ctx.fillRect(140, y+6, (canvas.width-160)*pct, barH-14);
+    ctx.fillStyle='#f0f0f5';
+    ctx.fillText(cat.length>18?cat.slice(0,17)+'…':cat, 4, y+barH/2+4);
+    ctx.fillStyle='#f0f0f5';
+    ctx.fillText(Math.round(pct*100)+'% ('+stat.correct+'/'+stat.total+')', canvas.width-150, y+barH/2+4);
+  });
+}
+
+/* =========================================================
+   INICIALIZACIÓN GENERAL
+   ========================================================= */
+function init(){
+  buildBackground('start');
+  initAvatarPicker();
+  initModePicker();
+
+  const saved=loadGame();
+  if(saved && saved.currentIndex < saved.order.length && !saved.finished){
+    $('#continue-row').style.display='block';
+  }
+
+  $('#btn-start-game').addEventListener('click',()=>{
+    SFX.click();
+    startNewGame();
+  });
+  $('#btn-continue').addEventListener('click',()=>{
+    SFX.click();
+    continueGame();
+  });
+  $('#btn-reset').addEventListener('click',()=>{
+    SFX.click();
+    clearGame();
+    $('#continue-row').style.display='none';
+  });
+  $('#btn-next-q').addEventListener('click',()=>{
+    SFX.click();
+    nextQuestion();
+  });
+  $('#btn-restart').addEventListener('click',()=>{
+    SFX.click();
+    clearGame();
+    showScreen('screen-start');
+  });
+  $('#btn-menu').addEventListener('click',()=>{
+    SFX.click();
+    clearGame();
+    showScreen('screen-start');
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
